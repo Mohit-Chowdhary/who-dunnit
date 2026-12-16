@@ -43,7 +43,7 @@ Never use `exec()` in FastAPI, and never give the FastAPI container access to Do
 | Run tests | Every 3 seconds, one run at a time per player |
 | Code size | 10 KB |
 | WebSocket message | 32 KB |
-| Nickname | 16 characters |
+| Nickname | 12 characters |
 
 IP addresses are only kept in memory for these limits, and expire quickly.
 

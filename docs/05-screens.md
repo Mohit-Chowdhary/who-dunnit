@@ -15,25 +15,52 @@ Each page checks `GET /me` first and redirects you to the right one. If you're a
 - Nickname, prefilled from last time
 - Create room button
 - Room code box and Join button
+- "How to play", further down the page
 
 ## Lobby
 - Room code with a copy button
-- Player list, showing the host
+- Player list with pictures, showing the host
 - Time left before the room expires
 - Settings: timer lengths and company. The host can edit them, everyone else can only view them
 - Leave button
 - Start button, for the host only, turned off until 4 players are connected
+- "How to play", below everything else, to read while waiting
+
+## How to play
+The same text on the home page and in the lobby:
+
+> You're all interns at a silly company, building one small system together. One of you is the imposter, and wants it to fail.
+>
+> 1. **Code.** Everyone writes one small Python function. You only have a few minutes.
+> 2. **Talk.** After each round there's a standup. See how everyone did, and discuss it on your Discord call.
+> 3. **Vote.** From the second standup on, you can vote someone out. Choose carefully, because the game won't say if you were right.
+> 4. **Repeat.** There are three rounds. The PM promises the requirements are final.
+> 5. **Ship it.** At the end, everyone's code runs together. If enough of it works, the team wins. If not, the imposter wins, even if they were voted out.
+>
+> **Before you start:** you need 4 to 6 players, a computer each and a Discord call. Don't share your screen. If your tab closes, you have 2 minutes to come back.
+
+**Never reveal here:**
+- That imwong's answers are usually wrong
+- The imposter's secret edit in round 3, or that they see their next twist early
+- That there are hidden tests
+
+## Player pictures
+Every player gets one of the 12 pictures in `frontend/src/ui/_pictures.json`, and no two players in a room have the same one. Players can't choose or change it. Pictures appear beside names everywhere: lobby, coding, standups, votes and results.
+
+The browser picks them without the server's help, and everyone sees the same ones. How it picks is in `11-design-spec.md`.
 
 ## Briefing
 The PM's welcome message, shown to everyone, with a private card showing your role. Remind players not to share their screen.
 
 ## Coding
-- **Top:** round and timer
-- **Left:** all requirements so far, with the newest one highlighted
-- **Middle:** code editor, with a small "Saving" or "Saved" label
-- **Right:** 2 visible tests, Run button, results and printed output
-- **Side:** player list with statuses
-- **imwong:** the button winks and says "stuck?? try me" once unlocked. Its answer appears in a small chat panel with a Copy button
+Split in two like LeetCode: reading on the left, code on the right.
+
+- **Top:** round, players with statuses, and timer
+- **Left, top:** all requirements so far, with the newest one highlighted
+- **Left, bottom:** the PM's own space. It's always there, so a PM message never covers or moves the code
+- **Right, top:** code editor in Comic Sans, with a small "Saving" or "Saved" label
+- **Right, bottom:** 2 visible tests, Run button, results and printed output
+- **imwong:** the button winks and says "stuck?? try me" once unlocked. Its answer appears in a tab beside the tests, with a Copy button
 - **Opened tasks:** extra editor tabs with everyone's named cursors
 
 Only the imposter also sees:
@@ -52,6 +79,8 @@ Only the imposter also sees:
 | Vote | No | Yes | Yes |
 
 At the end of standups 1 and 2, the new twist appears as a client message.
+
+**Voting** has a large timer that can't be missed, and shows each player's picture and name.
 
 ## Early final vote
 The standup 1 information, a vote, and a PM message explaining that too many players left.

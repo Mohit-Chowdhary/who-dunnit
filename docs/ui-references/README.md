@@ -8,4 +8,7 @@ References are for inspiration. Don't copy another site's logo, images or text.
 
 | File or link | Screen | What you like |
 |---|---|---|
-| | | |
+| `i like this one OVERALL look like this, but more user oriented.png` | All | The overall look, but friendlier to use |
+| `kind of font im looking for.png` | Titles | The font |
+| `straw_main.png` | Home | No note from the user yet |
+| `icons/imwong.png` | Coding | imwong's icon |

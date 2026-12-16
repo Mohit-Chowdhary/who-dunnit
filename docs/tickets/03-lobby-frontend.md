@@ -24,16 +24,19 @@ Then set up the frontend tools and build the home page and lobby. Four people on
 
 ## Acceptance criteria
 
-- [ ] The user approved `docs/11-design-spec.md`
-- [ ] One command runs formatting, linting, type checks and tests for the frontend, and it passes
-- [ ] Message types are generated from the contract file, not typed by hand
-- [ ] 6 browser profiles can join one room, and a 7th sees a clear message
-- [ ] Players already in a room never see the room code box
-- [ ] Only the host can change settings or start, and everyone sees changes live
-- [ ] Refreshing returns you to the same place, and your nickname is prefilled
-- [ ] Every error from the server shows a helpful message
-- [ ] Screens match the references and spec, and the user approved screenshots
-- [ ] No emojis, and everything works with a keyboard
+- [x] The user approved `docs/11-design-spec.md`
+- [x] One command runs formatting, linting, type checks and tests for the frontend, and it passes
+- [x] Message types are generated from the contract file, not typed by hand
+- [x] 6 browser profiles can join one room, and a 7th sees a clear message
+- [x] Players already in a room never see the room code box
+- [x] Only the host can change settings or start, and everyone sees changes live
+- [x] Every player in a room has a different picture, and everyone sees the same ones
+- [x] "How to play" is on the home page and in the lobby, and gives away nothing doc 05 says to keep secret
+- [x] Refreshing returns you to the same place, and your nickname is prefilled
+- [x] Every error from the server shows a helpful message
+- [x] Screens match the references and spec, and the user approved screenshots
+- [x] Nothing spills out of its box or scrolls sideways, from 600px wide upwards
+- [x] No emojis, and everything works with a keyboard
 
 ## Not in this ticket
 

@@ -10,10 +10,10 @@
 
 | | |
 |---|---|
-| **Stage** | The lobby works on the server. No screens yet |
+| **Stage** | The home page and lobby work in real browsers. Matches don't exist yet |
 | **Coding allowed?** | **Yes.** Approved by the user on 2026-12-17 |
-| **Next ticket** | 04. Ticket 03 is waiting for UI references |
-| **Last updated** | 2026-12-17, session `2026-12-17-lobby` |
+| **Next ticket** | 04 |
+| **Last updated** | 2026-12-17, session `2026-12-17-design` |
 
 ## Tickets
 
@@ -21,7 +21,7 @@
 |---|---|---|---|---|---|
 | [01 Scaffolding](docs/tickets/01-scaffolding.md) | Setup | User approval | REVIEW | `2026-12-17-scaffolding` | 18 tests and all checks pass. Only the first commit is left |
 | [02 Lobby](docs/tickets/02-lobby-backend.md) | Backend | 01 | DONE | `2026-12-17-lobby` | 87 tests and all checks pass. Also tried in a real browser |
-| [03 Lobby](docs/tickets/03-lobby-frontend.md) | Frontend | 02, UI references | BLOCKED | | Waiting for UI references |
+| [03 Lobby](docs/tickets/03-lobby-frontend.md) | Frontend | 02, UI references | DONE | `2026-12-17-design` | 48 quick tests and 4 real browser tests pass. The user approved the pages |
 | [04 Code a task](docs/tickets/04-code-a-task-backend.md) | Backend | 02 | TODO | | |
 | [05 Finish a match](docs/tickets/05-finish-a-match-backend.md) | Backend | 04 | TODO | | |
 | [06 Play a match](docs/tickets/06-play-a-match-frontend.md) | Frontend | 03, 05 | TODO | | |
@@ -36,7 +36,8 @@
 | Task | Status | Notes |
 |---|---|---|
 | Approve the tickets and the start of coding | DONE | 2026-12-17 |
-| Provide UI references | TODO | Put them in `docs/ui-references/`. Needed before ticket 03 |
+| Provide UI references | DONE | 2026-12-17 |
+| Approve the design spec | DONE | 2026-12-17 |
 | Play one match by hand with friends | TODO | Best before ticket 05 |
 | Choose servers and a domain | TODO | Needed before ticket 10 |
 
@@ -63,13 +64,10 @@ If a ticket has been IN PROGRESS with no log entry for over a day, ask the user 
 
 ## Open questions for the user
 
-Don't decide these yourself. Questions 2 and 3 must be answered in the design spec in ticket 03.
+Don't decide these yourself.
 
-1. Is React with TypeScript okay for the frontend?
-2. Should the website look like a fake office computer? This was suggested but not answered.
-3. Should everyone get a "Private notes" panel, so the imposter's extra panel doesn't give them away on screen? This was suggested but not answered.
-4. What ranges can the host choose for each timer? Until this is decided, keep temporary ranges in `config.py`.
-5. Should someone who closes their tab in the **lobby** lose their seat after a while? The docs only cover matches. For now they keep it until the room is deleted, so a host who vanishes blocks the start, and the room can't be used.
+1. What ranges can the host choose for each timer? Until this is decided, keep temporary ranges in `config.py`.
+2. Should someone who closes their tab in the **lobby** lose their seat after a while? The docs only cover matches. For now they keep it until the room is deleted, so a host who vanishes blocks the start, and the room can't be used.
 
 ## Decisions
 
@@ -77,6 +75,15 @@ Newest first. The docs hold the full rules.
 
 | Date | Decision |
 |---|---|
+| 2026-12-17 | Lobby timers are sliders in 5-second steps, not dropdowns. See doc 11 |
+| 2026-12-17 | The design spec is approved, including a light "old computer" look and a "Private notes" tab for everyone |
+| 2026-12-17 | The frontend uses React and TypeScript |
+| 2026-12-17 | The code editor has a black background in every theme. See doc 11 |
+| 2026-12-17 | The home page and lobby explain how to play, without revealing the game's surprises. See doc 05 |
+| 2026-12-17 | Code is shown in Comic Sans, so it feels less serious. See doc 11 |
+| 2026-12-17 | The coding screen is split like LeetCode, and PM messages have their own space. See doc 05 |
+| 2026-12-17 | Every player gets a different default 16x16 picture. Players can't draw their own. See doc 05 |
+| 2026-12-17 | Nicknames are at most 12 characters, changed from 16. See doc 06 |
 | 2026-12-17 | The game is called Who Dunnit |
 | 2026-12-17 | Code saves automatically and survives a refresh. See doc 03 |
 | 2026-12-17 | Work is split into as few tickets as possible. Each is a working piece, and never mixes frontend and backend |
@@ -98,7 +105,9 @@ Newest first. The docs hold the full rules.
 
 ## Known problems
 
-None yet. Add bugs here with the task they belong to, and remove them once fixed.
+Add bugs here with the task they belong to, and remove them once fixed.
+
+- **Backend, any ticket:** the server still allows 16-character nicknames. Change `nickname_length` in `config.py` to 12, and the 17-character test in `test_rooms.py` to 13.
 
 ## Commands
 
@@ -135,7 +144,43 @@ Start the server, then open http://localhost:8000/health. Use this instead of `u
 .venv\Scripts\python backend/run.py --reload
 ```
 
-Ticket 03 must add the frontend commands.
+### Frontend
+
+Run these from the `frontend` folder. Install once:
+
+```powershell
+npm install
+```
+
+Start the website, then open http://localhost:5173. The game server must be running too:
+
+```powershell
+npm run dev
+```
+
+Check everything (formatting, linting, types, contract and quick tests):
+
+```powershell
+npm run check
+```
+
+Play through it in real browsers. Needs Chrome, and starts its own servers:
+
+```powershell
+npm run e2e
+```
+
+Fix formatting:
+
+```powershell
+npm run format
+```
+
+Update the message types after the contract file changes:
+
+```powershell
+npm run contract
+```
 
 Found on the user's Windows computer on 2026-12-17: Python 3.13.5, Node 22.14.0, Docker 29.8.0, Git 2.47.1. Docker Desktop wasn't running, and ticket 04 needs it.
 
@@ -150,6 +195,12 @@ Newest first. Keep each entry to about 5 lines.
 - Left to do:
 - Next agent should know:
 ```
+
+### 2026-12-17-design
+- Did: ticket 03. Design spec and preview, frontend tools, `client` and `ui` modules, home page and lobby. Updated docs 05, 06, 07 and 11.
+- Checked: 48 quick tests, and 4 tests in real Chrome against the real server, including 7 browser profiles and windows from 600 to 1920px wide. The overflow, contract and import checks were each proven to fail when broken on purpose.
+- Left to do: nothing in this ticket. The user is committing it themselves.
+- Next agent should know: after start, `/game` is only a placeholder for ticket 06. Vite must keep `changeOrigin: false`, or the server refuses every action as coming from another site. ESLint is kept at 9 and TypeScript at 5.9 because the other tools don't support newer ones yet.
 
 ### 2026-12-17-lobby
 - Did: ticket 02. Rooms, endpoints, WebSocket, scripted players in `backend/tests/scripted_players.py`, and `contract/openapi.json`. Added `WRONG_SITE` and close codes to doc 03.

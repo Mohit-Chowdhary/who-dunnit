@@ -28,3 +28,9 @@ test-results/
 .DS_Store
 Thumbs.db
 *.log
+
+# Screenshots of other people's websites. Kept on the user's computer only
+docs/ui-references/*.png
+docs/ui-references/*.jpg
+docs/ui-references/*.jpeg
+docs/ui-references/*.webp

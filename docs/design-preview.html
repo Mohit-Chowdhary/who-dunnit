@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Who Dunnit: design preview</title>
+<meta name="viewport" content="width=device-width">
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<!-- A drawing for approving docs/11-design-spec.md. Not part of the game. -->
+<style>
+:root{--bg:#54FC81;--bar:#5454FF;--main:#FFE94A;--mainText:#000;--warn:#FC5453}
+body.geronimos{--bg:#006491;--bar:#E31837}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);font:16px/1.45 "Comic Sans MS","Comic Neue",sans-serif;color:#000;display:flex;flex-direction:column}
+button,input,select,label,.px,.win>header,nav{font-family:"Silkscreen",monospace;font-size:15px}
+input{font:16px "Comic Sans MS","Comic Neue",sans-serif}
+nav{background:#000;color:#fff;display:flex;gap:4px;padding:4px 8px;align-items:center;flex:none}
+nav button{background:#000;color:#fff;border:0;border-radius:0;padding:4px 12px}
+nav button[aria-pressed=true]{background:#fff;color:#000}
+button{background:#fff;border:3px solid #000;border-radius:12px;padding:6px 18px;cursor:pointer;color:#000}
+button:hover{text-decoration:underline;text-underline-offset:4px}
+button:active{background:#000;color:#fff}
+:focus-visible{outline:3px solid #5454FF;outline-offset:3px}
+button.main{background:var(--main)}
+button:disabled{background:#ccc;color:#444;cursor:not-allowed;text-decoration:none}
+input,select{border:3px solid #000;padding:8px 10px;background:#fff;border-radius:0;width:100%}
+section{flex:1;min-height:0;padding:16px;display:none}
+section.on{display:flex;flex-direction:column;gap:16px}
+.win{background:#fff;border:3px solid #000;display:flex;flex-direction:column;min-height:0;min-width:0}
+.win>header{background:var(--bar);border-bottom:3px solid #000;display:flex;justify-content:center;flex:none;min-height:32px}
+.win>header span{background:#000;color:#fff;padding:3px 16px}
+.win>div{padding:16px;min-height:0}
+canvas{image-rendering:pixelated;display:block}
+.pic{border:3px solid #000;width:54px;height:54px;flex:none}
+.title{margin:0;display:flex;justify-content:center}
+.row{display:flex;gap:12px;align-items:center}
+#home,#lobby{flex:none}
+.hero{min-height:calc(100vh - 110px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px}
+.hero .win{width:460px}
+#lobby .cols{flex:none;min-height:calc(100vh - 190px)}
+.how{width:100%;max-width:1200px;align-self:center}.how p{margin:0 0 16px}.how p:last-child{margin:0}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
+.steps>div{border:3px solid #000;padding:10px 12px}.steps b{display:block;background:var(--main);margin:-10px -12px 10px;padding:4px 12px;border-bottom:3px solid #000}
+.hero .win>div,.stack{display:flex;flex-direction:column;gap:12px}
+.hero button{width:100%}
+.or{text-align:center;border-top:3px solid #000;margin:8px 0 0;padding-top:12px}
+.cols{display:grid;gap:16px;flex:1;min-height:0}
+.code{font:400 56px/1 "Silkscreen",monospace;letter-spacing:2px}
+.seats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.seat{border:3px solid #000;padding:8px;display:flex;gap:12px;align-items:center;min-height:76px}
+.seat.empty{border-style:dashed;color:#555;justify-content:center}
+.tag{background:#000;color:#fff;padding:0 8px;font-size:14px}
+.set{display:grid;grid-template-columns:1fr 150px;gap:8px;align-items:center}
+.top{background:#fff;border:3px solid #000;display:flex;justify-content:space-between;align-items:center;padding:6px 14px;gap:16px;flex:none}
+.top .pic{width:32px;height:32px;border-width:2px}
+.top .row{gap:6px;font-size:14px}
+.clock{font:400 34px/1 "Silkscreen",monospace}
+#coding{gap:12px}
+#coding .cols{grid-template-columns:minmax(300px,1fr) 2fr;grid-template-rows:minmax(0,1fr) 168px;gap:12px}
+#coding .win>div{overflow:auto;padding:12px 16px}
+#coding .win>div.ed{padding:8px 0;background:#000;flex:1}
+#code{margin:0;color:#fff;caret-color:#fff;outline:0;font:17px/1.5 "Comic Sans MS","Comic Neue",sans-serif;word-spacing:.25em;counter-reset:l}
+#code div{counter-increment:l;padding-left:60px;position:relative;min-height:1.5em}
+#code div::before{content:counter(l);position:absolute;left:0;width:40px;text-align:right;color:#9AA0A6}
+#code .cur{background:#222}.k{color:#FF8AD8}.f{color:#5CD6FF}.d{color:#FF9F1C}.s{color:#54FC81}.c{color:#9AA0A6}
+ol{margin:0;padding-left:22px}li{margin-bottom:10px}
+li.new{background:var(--main);border:3px solid #000;padding:6px 10px;margin-left:-6px}
+#coding header.left{justify-content:space-between}
+.tabs{justify-content:flex-start!important}
+.tabs button{border:0;border-right:3px solid #000;border-radius:0;padding:3px 14px;background:#fff}
+.tabs button[aria-pressed=true]{background:#000;color:#fff}
+.test{display:flex;gap:12px;padding:4px 0;align-items:center}
+svg{width:20px;height:20px;flex:none}
+@keyframes flash{0%,50%{background:var(--main)}25%,75%{background:#fff}}
+.flash{animation:flash .8s steps(1) 1}
+.imw{image-rendering:pixelated;width:48px;height:48px}
+.big{background:#fff;border:3px solid #000;text-align:center;padding:6px;flex:none}
+.big b{font:400 88px/1 "Silkscreen",monospace;display:block}
+.big .bar{height:22px;border:3px solid #000;margin:6px 8px}.big .bar i{display:block;height:100%;background:var(--bar)}
+.big.hurry{background:var(--warn)}.big.hurry .bar i{background:#000}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;flex:1}
+.card{background:#fff;border:3px solid #000;padding:12px;display:flex;gap:16px;align-items:center}
+.card .pic{width:102px;height:102px}
+.card.mine{outline:8px solid var(--main)}
+.card .px{font-size:20px}
+@media(prefers-reduced-motion:reduce){.flash{animation:none;background:var(--main)}}
+</style></head><body>
+<nav aria-label="Preview screens"><span style="margin-right:12px">Preview:</span></nav>
+
+<section id="home">
+ <div class="hero"><h1 class="title" data-title="WHO DUNNIT" data-h="200"></h1>
+ <div class="win"><header><span>Come in</span></header><div>
+  <label for="n">Your name <span id="cnt" style="float:right">5/12</span></label><input id="n" maxlength="12" value="Mohit">
+  <button class="main">Create a room</button>
+  <div class="or px">or join a friend</div>
+  <div class="row"><input aria-label="Room code" placeholder="Room code" maxlength="6"><button style="width:auto">Join</button></div>
+ </div></div></div>
+ <div class="win how"><header><span>How to play</span></header><div>
+  <p>You're all interns at a silly company, building one small system together. One of you is the imposter, and wants it to fail.</p>
+  <div class="steps">
+   <div><b class="px">1. Code</b>Everyone writes one small Python function. You only have a few minutes.</div>
+   <div><b class="px">2. Talk</b>After each round there's a standup. See how everyone did, and discuss it on your Discord call.</div>
+   <div><b class="px">3. Vote</b>From the second standup on, you can vote someone out. Choose carefully, because the game won't say if you were right.</div>
+   <div><b class="px">4. Repeat</b>There are three rounds. The PM promises the requirements are final.</div>
+   <div><b class="px">5. Ship it</b>At the end, everyone's code runs together. If enough of it works, the team wins. If not, the imposter wins, even if they were voted out.</div>
+  </div>
+  <p><b>Before you start:</b> you need 4 to 6 players, a computer each and a Discord call. Don't share your screen. If your tab closes, you have 2 minutes to come back.</p>
+ </div></div>
+</section>
+
+<section id="lobby">
+ <div class="top"><span class="px">Who Dunnit</span><span class="px">Room closes in 08:12</span><button>Leave</button></div>
+ <div class="cols" style="grid-template-columns:3fr 2fr">
+  <div class="win"><header><span>Who's here</span></header><div>
+   <div class="row" style="justify-content:space-between"><div><div class="px">Room code</div><div class="code">K7WQ3P</div></div><button>Copy</button></div>
+   <div class="seats" id="seats"></div></div></div>
+  <div class="win"><header><span>Settings</span></header><div class="stack">
+   <div class="set"><label>Company</label><select><option>Random<option>Geronimos<option>mvideo<option>blaute</select>
+   <label>Each round</label><select><option>4 min</select><label>Standup 1</label><select><option>90 sec</select>
+   <label>Standup 2</label><select><option>150 sec</select><label>Final standup</label><select><option>90 sec</select><label>Repair</label><select><option>3 min</select></div>
+   <button class="main" style="font-size:26px;padding:12px">Start</button><div style="text-align:center">5 players are ready</div></div></div>
+ </div>
+ <div class="win how"><header><span>How to play</span></header><div>
+  <p>You're all interns at a silly company, building one small system together. One of you is the imposter, and wants it to fail.</p>
+  <div class="steps">
+   <div><b class="px">1. Code</b>Everyone writes one small Python function. You only have a few minutes.</div>
+   <div><b class="px">2. Talk</b>After each round there's a standup. See how everyone did, and discuss it on your Discord call.</div>
+   <div><b class="px">3. Vote</b>From the second standup on, you can vote someone out. Choose carefully, because the game won't say if you were right.</div>
+   <div><b class="px">4. Repeat</b>There are three rounds. The PM promises the requirements are final.</div>
+   <div><b class="px">5. Ship it</b>At the end, everyone's code runs together. If enough of it works, the team wins. If not, the imposter wins, even if they were voted out.</div>
+  </div>
+  <p><b>Before you start:</b> you need 4 to 6 players, a computer each and a Discord call. Don't share your screen. If your tab closes, you have 2 minutes to come back.</p>
+ </div></div>
+</section>
+
+<section id="coding" data-theme="geronimos">
+ <div class="top"><span class="px" style="font-size:22px">Round 2</span><div class="row" id="strip"></div><span class="clock" id="rt">02:41</span></div>
+ <div class="cols">
+  <div class="win"><header><span>What to build</span></header><div><ol>
+   <li><b>order_cost(item_id, qty)</b><br>Return the menu price times the quantity.</li>
+   <li class="new"><span class="tag px">New</span> Item IDs ending in 4 are half price.</li></ol>
+   <b>Menu</b><br>11: $10, 12: $30, 14: $20, 15: $14, 17: $16, 22: $18, 24: $12, 25: $50, 27: $24</div></div>
+  <div class="win"><header class="left"><span>order_cost.py</span><span>Saved</span></header>
+   <div class="ed"><pre id="code" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Code">MENU = {11: 10, 12: 30, 14: 20, 15: 14,
+        17: 16, 22: 18, 24: 12, 25: 50, 27: 24}
+
+def order_cost(item_id, qty):
+    price = MENU[item_id]
+    if item_id % 10 == 4:
+        price = price // 2
+    return price * qty</pre></div></div>
+  <div class="win" id="pm"><header><span>From the PM</span></header><div><div id="pmt">oh, forgot to mention, item IDs ending in 4 are half price. Our CEO loves 4.</div>
+   <button id="pmb" style="margin-top:12px;font-size:14px;padding:2px 12px">Preview: send a message</button></div></div>
+  <div class="win"><header class="tabs" id="tabs"></header><div id="pane"></div></div>
+ </div>
+</section>
+
+<section id="voting" data-theme="geronimos">
+ <div class="big" id="big" role="timer"><span class="px" id="bl">Vote for the imposter</span><b id="bt">0:20</b><div class="bar"><i id="bb"></i></div></div>
+ <div class="cards" id="cards"></div>
+</section>
+
+<script>
+const PICS={
+  "target": "5555555995555555555599999999555555599999999995555599911111199955599911111111999559911113311119955991113333111995999113333331199999911333333119995991113333111995599111133111199559991111111199955599911111199955555999999999955555559999999955555555555995555555",
+  "sunset": "999999999999999999999999999999999999999999999999aaaaaaaaaaaaaaaaaaaaa555555aaaaaaaa5555555555aaaaaa4444444444aaaaa444444444444aaaa444444444444aaaa333333333333aaaa333333333333aa99998888999988888888999988889999999988889999888888889999888899999999888899998888",
+  "donut": "88888888888888888888bbbbbbbb8888888bbaaaaaabb88888baaa91aaaaab888bbaaaaa9aaaabb88baaaabbbb9aaab88ba1ab8888ba9ab88baaab8888baaab88ba91b8888baaab88baaab8888baaab88baaa1bbbbaaaab88bbaaaaaa9a1abb888baaa1aaaa9ab88888bbaaaaaabb8888888bbbbbbbb88888888888888888888",
+  "watermelon": "5555555555555555555555555555555555555553355555555555555335555555555555333355555555555530335555555555533333355555555533333033555555553303333355555553333333333555553330330330335555333333333333555111111111111115577777777777777577777777777777775555555555555555",
+  "flower": "aaaaaaa11aaaaaaaaaaaaa1111aaaaaaaaaaaa1111aaaaaaaaa1111111111aaaaa111115511111aaaa111155551111aaaa111155551111aaaaa1115555111aaaaaaa11155111aaaaaaa1111111111aaaaaaa11111111aaaaaaaaa117711aaaaaaaaaaaa77aaaaaaaaaaaa777777aaaaaaaaaaaa77aaaaaaaaaaaaaa77aaaaaaa",
+  "planet": "1000000000000000000000000100000000000000000000000000004444000000000003333330055500003333333300550004444444444050000444444444450000533333333530000503333355333000550045544444000055500444444000000000003333000000000000100000000000000000000000010000000000000000",
+  "rainbow": "8888888888888888888888888888888888888333333888888833333333333388833334444443333833344555555443333345566666655433345669999996654345669988889966545569888888889655569888888888896556988888888889651111188888811111111118888881111111111888888111111111188888811111",
+  "heart": "4455445544554455445544554455445555333334533333445333333333333334433311333333333543331333333333355333333333333334533333333333333444333333333333554433333333333355554333333333354455443333333355444455433333354455445544333355445555445544554455445544554455445544",
+  "egg": "9999999999999999999999999999999999999999999999999911111111111199911111111111111991111141554111199111115555511119911111555551111999111155555111999991114555411999999111111111199999991111111199999999111111119999999991111119999999999911119999999999999999999999",
+  "ghost": "9999999999999999999991111119999999911111111119999911111111111199991111111111119991111111111111199110001111000119911000111100011991111111111111199111111111111119911a11111111a11991111111111111199111111111111119911111111111111991191119911191199199919999199919",
+  "invader": "0000000000000000000000000000000000060000000060000000600000060000000666666666600000660666666066000666066666606660066666666666666006066666666660600606000000006060060600000000606000006600006600000000000000000000000000000000000000000000000000000000000000000000",
+  "mushroom": "8888888888888888888883333338888888833333333338888833113333113388833111133111133883311113311113388333113333113338333333333333333331333333333333133333333333333333888855555555888888885055550588888888505555058888888855555555888888888555555888887777777777777777"
+};
+const PAL=['#000000','#FFFFFF','#9AA0A6','#FC5453','#FF9F1C','#FFE94A','#54FC81','#1E8C4A','#5CD6FF','#5454FF','#FF8AD8','#8A5A33'];
+const $=s=>document.querySelector(s), pics=Object.values(PICS);
+function pic(n){const c=document.createElement('canvas');c.width=c.height=16;c.className='pic';c.setAttribute('aria-hidden','true');
+ const g=c.getContext('2d');[...pics[n]].forEach((p,i)=>{g.fillStyle=PAL[parseInt(p,16)];g.fillRect(i%16,i>>4,1,1)});return c}
+// Titles: draw small, keep only solid pixels, enlarge without smoothing
+document.querySelectorAll('[data-title]').forEach(el=>{const t=el.dataset.title,c=document.createElement('canvas'),g=c.getContext('2d',{willReadFrequently:true}),f='bold 62px "Times New Roman",serif',sx=.5;
+ g.font=f;c.width=Math.ceil(g.measureText(t).width*sx)+t.length*2+4;c.height=50;g.font=f;g.letterSpacing='3px';g.scale(sx,1);g.fillText(t,2,46);
+ const d=g.getImageData(0,0,c.width,c.height);for(let i=0;i<d.data.length;i+=4)d.data[i+3]=d.data[i+3]>105?255:0;g.putImageData(d,0,0);
+ c.style.width=c.width*el.dataset.h/c.height+'px';c.style.maxWidth='100%';c.style.height='auto';c.setAttribute('role','img');c.setAttribute('aria-label',t);el.append(c)});
+const people=[['Mohit',9],['Priya',11],['Sam',2],['Zed',5],['Anika',3]];
+people.forEach(([n,p],i)=>{const s=document.createElement('div');s.className='seat';s.append(pic(p),n);if(!i)s.insertAdjacentHTML('beforeend','<span class="tag px">Host</span>');$('#seats').append(s);
+ const r=document.createElement('div');r.className='row';r.append(pic(p),n);$('#strip').append(r)});
+$('#seats').insertAdjacentHTML('beforeend','<div class="seat empty px">Empty seat</div>');
+$('#n').oninput=e=>$('#cnt').textContent=e.target.value.length+'/12';
+// Screens
+const names={home:'Home',lobby:'Lobby',coding:'Coding',voting:'Voting'};
+function show(k){for(const s in names){$('#'+s).classList.toggle('on',s==k);$('#nav-'+s).setAttribute('aria-pressed',s==k)}
+ document.body.className=$('#'+k).dataset.theme||'';if(k=='voting')left=20;history.replaceState(null,'','#/'+k);scrollTo(0,0)}
+for(const k in names){const b=document.createElement('button');b.id='nav-'+k;b.textContent=names[k];b.onclick=()=>show(k);$('nav').append(b)}
+// Code colours
+$('#code').innerHTML=$('#code').textContent.split('\n').map((l,i)=>`<div class="${i==7?'cur':''}">`+(l.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/(#.*)|("[^"]*")|\b(def|return|if|else|for|in|import)\b|\b(\w+)(?=\()|\b(\d+)\b/g,(m,c,s,k,f,d)=>`<span class="${c?'c':s?'s':k?'k':f?'f':'d'}">${m}</span>`)||'<br>')+'</div>').join('');
+$('#code').onkeyup=$('#code').onclick=()=>{let n=getSelection().anchorNode;while(n&&n.parentNode!=$('#code'))n=n.parentNode;if(n){document.querySelectorAll('.cur').forEach(x=>x.classList.remove('cur'));n.classList.add('cur')}};
+// Tabs
+const ok='<svg viewBox="0 0 16 16"><path d="M2 8h3v3h2V9h2V7h2V5h3v2h-2v2h-2v2H8v2H4v-2H2z" fill="#1E8C4A"/></svg>';
+const no='<svg viewBox="0 0 16 16"><path d="M3 3h3v2h1v1h2V5h1V3h3v3h-2v1h-1v2h1v1h2v3h-3v-2H9v-1H7v1H6v2H3v-3h2V9h1V7H5V6H3z" fill="#C0231F"/></svg>';
+const panes={Tests:`<div class="row" style="justify-content:space-between;align-items:start"><div><div class="test">${ok}<b>Passed</b> order_cost(14, 1) gives 10</div><div class="test">${no}<b>Failed</b> order_cost(24, 3) should give 18, got 36</div></div><button class="main">Run</button></div>`,
+'Private notes':'<b>You are a civilian.</b><br>Get your function working, and work out who is up to something.<br>Everyone has this tab. Keep yours to yourself.',
+imwong:'<div class="row"><img class="imw" alt="" src="ui-references/icons/imwong.png"><div><b>stuck?? try me</b><br>You have one answer this round.</div><button style="margin-left:auto">Ask imwong</button></div>'};
+function tab(k){$('#pane').innerHTML=panes[k];[...$('#tabs').children].forEach(b=>b.setAttribute('aria-pressed',b.textContent==k))}
+for(const k in panes){const b=document.createElement('button');b.textContent=k;b.onclick=()=>tab(k);$('#tabs').append(b)}tab('Tests');
+// PM
+const lines=["I don't know what red means, but there's a lot of it.","Why are you still typing? imwong types for free. Do less!","Is it meant to do that? Please say it's meant to do that."];let li=0;
+$('#pmb').onclick=()=>{$('#pmt').textContent=lines[li++%3];const p=$('#pm');p.classList.remove('flash');void p.offsetWidth;p.classList.add('flash')};
+// Voting
+let mine=null;const votes=[...people.slice(1).map(([n,p],i)=>[n,p,['7/10','4/10','6/10','7/10'][i]]),['Skip',null,'Vote for nobody']];
+function draw(){$('#cards').replaceChildren(...votes.map(([n,p,s],i)=>{const c=document.createElement('div');c.className='card'+(mine===i?' mine':'');if(p!=null)c.append(pic(p));
+ const d=document.createElement('div');d.className='stack';d.innerHTML=`<div><div class="px">${n}</div>${s}</div>`;const b=document.createElement('button');b.textContent=mine===i?'Your vote':n=='Skip'?'Skip':'Vote';b.onclick=()=>{mine=i;draw();$('#cards').children[i].querySelector('button').focus()};d.append(b);c.append(d);return c}))}draw();
+let left=20,rt=161;const mm=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function tick(){$('#bt').textContent=mm(left);$('#bb').style.width=left*5+'%';const h=left<=10;$('#big').classList.toggle('hurry',h);$('#bl').textContent=h?'Last chance to vote':'Vote for the imposter';$('#rt').textContent='0'+mm(rt)}
+setInterval(()=>{left=left?left-1:20;rt=rt?rt-1:240;tick()},1000);
+history.scrollRestoration='manual';show(names[location.hash.slice(2)]?location.hash.slice(2):'home');tick();
+</script></body></html>

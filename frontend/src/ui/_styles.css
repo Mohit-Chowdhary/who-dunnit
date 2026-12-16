@@ -1,0 +1,440 @@
+/* Colours, spacing and shapes are explained in docs/11-design-spec.md */
+:root {
+  --background: #54fc81;
+  --bar: #5454ff;
+  --bar-text: #ffffff;
+  --main: #ffe94a;
+  --warning: #fc5453;
+  --line: 3px solid #000000;
+  --reading: "Comic Sans MS", "Comic Neue", sans-serif;
+  --labels: "Silkscreen", monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: #000000;
+  font: 16px/1.45 var(--reading);
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+/* Text and controls */
+
+.label,
+.tag,
+button,
+select,
+.settings,
+.window > header h2,
+.steps h3 {
+  font: 400 15px/1.4 var(--labels);
+}
+
+button,
+input,
+select {
+  border: var(--line);
+  background: #ffffff;
+  color: #000000;
+}
+
+button {
+  flex: none;
+  padding: 6px 18px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+button.main {
+  background: var(--main);
+}
+
+button:active {
+  background: #000000;
+  color: #ffffff;
+}
+
+button:disabled {
+  background: #cccccc;
+  color: #444444;
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
+input,
+select {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 0;
+}
+
+input {
+  font: 16px/1.45 var(--reading);
+}
+
+:focus-visible {
+  outline: 3px solid #5454ff;
+  outline-offset: 3px;
+}
+
+.problem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border: var(--line);
+  background: var(--warning);
+}
+
+.problem svg {
+  flex: none;
+  width: 22px;
+}
+
+.for-screen-readers {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Shapes */
+
+.window {
+  display: flex;
+  flex-direction: column;
+  border: var(--line);
+  background: #ffffff;
+}
+
+.window > header {
+  display: flex;
+  justify-content: center;
+  border-bottom: var(--line);
+  background: var(--bar);
+}
+
+.window > header h2 {
+  padding: 4px 16px;
+  background: #000000;
+  color: #ffffff;
+}
+
+.inside {
+  padding: 16px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.centre-text {
+  text-align: center;
+}
+
+.centred {
+  display: grid;
+  place-content: center;
+  min-height: 100vh;
+  padding: 16px;
+}
+
+/* Home */
+
+main {
+  padding: 16px;
+}
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  min-height: calc(100vh - 90px); /* So "How to play" peeks in */
+  padding-bottom: 16px;
+}
+
+.hero .window {
+  width: min(460px, 100%);
+}
+
+.or {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: var(--line);
+  text-align: center;
+}
+
+.pixel-title {
+  max-width: 100%;
+}
+
+.pixel-title canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+/* How to play */
+
+.how-to-play {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.steps li {
+  border: var(--line);
+}
+
+.steps h3 {
+  padding: 4px 12px;
+  border-bottom: var(--line);
+  background: var(--main);
+}
+
+.steps p {
+  padding: 10px 12px;
+}
+
+/* Lobby */
+
+.lobby {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lobby .how-to-play {
+  width: 100%;
+}
+
+.top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 6px 14px;
+  border: var(--line);
+  background: #ffffff;
+}
+
+.two-windows {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 16px;
+}
+
+.room-code {
+  flex-wrap: wrap;
+}
+
+.code {
+  font: 400 56px/1.1 var(--labels);
+  letter-spacing: 2px;
+}
+
+.seats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.seats li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 78px;
+  padding: 8px;
+  border: var(--line);
+}
+
+.seats .empty {
+  justify-content: center;
+  border-style: dashed;
+  color: #555555;
+}
+
+.who {
+  flex: 1;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.tag {
+  padding: 0 8px;
+  background: #000000;
+  color: #ffffff;
+  font-size: 14px;
+}
+
+.picture {
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border: var(--line);
+  image-rendering: pixelated;
+}
+
+.settings {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 210px);
+  align-items: center;
+  gap: 8px;
+}
+
+/* Short rows, so "How to play" still peeks in below */
+.can-edit {
+  grid-template-columns: max-content 1fr 126px;
+}
+
+.can-edit > * {
+  min-height: 34px;
+  align-content: center;
+}
+
+.settings select {
+  grid-column: 2 / -1;
+  padding: 3px 10px;
+}
+
+.settings output {
+  text-align: right;
+}
+
+/* Sliders. Chrome and Firefox need separate rules for the same parts */
+
+input[type="range"] {
+  --track: linear-gradient(var(--main) 0 0) 0 / var(--filled) 100% no-repeat #ffffff;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 16px;
+  border: var(--line);
+  background: var(--track);
+}
+
+input[type="range"]::-moz-range-track {
+  box-sizing: border-box;
+  height: 16px;
+  border: var(--line);
+  background: var(--track);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  width: 18px;
+  height: 30px;
+  margin-top: -10px;
+  border: var(--line);
+  background: #5454ff;
+  appearance: none;
+}
+
+input[type="range"]::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 18px;
+  height: 30px;
+  border: var(--line);
+  border-radius: 0;
+  background: #5454ff;
+}
+
+dl.settings {
+  gap: 12px 8px;
+}
+
+#start {
+  padding: 10px;
+  font-size: 26px;
+}
+
+@media (max-width: 999px) {
+  .two-windows {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Phones */
+
+.too-small {
+  display: none;
+}
+
+@media (max-width: 599px) {
+  .too-small {
+    display: grid;
+    place-content: center;
+    min-height: 100vh;
+    padding: 16px;
+  }
+
+  .app {
+    display: none;
+  }
+}

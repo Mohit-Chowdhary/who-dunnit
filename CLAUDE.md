@@ -46,4 +46,5 @@ A browser game for 4-6 players. Everyone codes a small Python function, one play
 | `docs/09-pm-messages.md` | PM jokes, briefings and endings |
 | `docs/10-twist-values.md` | Tested numbers for every twist |
 | `docs/11-design-spec.md` | Visual design. Written in ticket 03 |
+| `docs/design-preview.html` | Clickable drawing of the design. Not part of the game |
 | `docs/ui-references/` | The user's UI references |

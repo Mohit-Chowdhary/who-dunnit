@@ -18,8 +18,6 @@ How the project is built: tools, structure, code rules and the order of tickets.
 | Sandbox | Docker, with gVisor on the real server |
 | Web server | Caddy |
 
-React is a suggested default until the user confirms it.
-
 ## Structure
 
 ```
@@ -41,8 +39,9 @@ contract/       generated endpoint and message formats
 frontend/
   src/
     client/
-    editor/
+    editor/     added in ticket 06
     ui/         pages, panels and themes
+  e2e/          tests in several real browsers
 deploy/
 tools/          the check command and its project-specific checks
 docs/
