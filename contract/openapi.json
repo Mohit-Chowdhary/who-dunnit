@@ -1,0 +1,858 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Who Dunnit",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/create": {
+      "post": {
+        "summary": "Create",
+        "operationId": "create_create_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/join": {
+      "post": {
+        "summary": "Join",
+        "operationId": "join_join_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Seat"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/leave": {
+      "post": {
+        "summary": "Leave",
+        "operationId": "leave_leave_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings": {
+      "post": {
+        "summary": "Settings",
+        "operationId": "settings_settings_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Settings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/start": {
+      "post": {
+        "summary": "Start",
+        "operationId": "start_start_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me": {
+      "get": {
+        "summary": "Me",
+        "operationId": "me_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CreateRequest": {
+        "properties": {
+          "nickname": {
+            "type": "string",
+            "title": "Nickname"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nickname"
+        ],
+        "title": "CreateRequest"
+      },
+      "CreateResponse": {
+        "properties": {
+          "room_id": {
+            "type": "string",
+            "title": "Room Id"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "room_id",
+          "expires_at"
+        ],
+        "title": "CreateResponse"
+      },
+      "ErrorCode": {
+        "type": "string",
+        "enum": [
+          "ROOM_NOT_FOUND",
+          "ROOM_FULL",
+          "NAME_TAKEN",
+          "ALREADY_IN_ROOM",
+          "NOT_IN_ROOM",
+          "MATCH_STARTED",
+          "NOT_HOST",
+          "BAD_PLAYER_COUNT",
+          "TOO_FAST",
+          "BAD_INPUT",
+          "WRONG_SITE"
+        ],
+        "title": "ErrorCode"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error",
+          "message"
+        ],
+        "title": "ErrorResponse"
+      },
+      "JoinRequest": {
+        "properties": {
+          "room_id": {
+            "type": "string",
+            "title": "Room Id"
+          },
+          "nickname": {
+            "type": "string",
+            "title": "Nickname"
+          }
+        },
+        "type": "object",
+        "required": [
+          "room_id",
+          "nickname"
+        ],
+        "title": "JoinRequest"
+      },
+      "MeResponse": {
+        "properties": {
+          "seat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Seat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "seat"
+        ],
+        "title": "MeResponse",
+        "description": "`seat` is null if you're not in a room."
+      },
+      "PlayerView": {
+        "properties": {
+          "player_id": {
+            "type": "string",
+            "title": "Player Id"
+          },
+          "nickname": {
+            "type": "string",
+            "title": "Nickname"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "connected",
+              "reconnecting"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "player_id",
+          "nickname",
+          "status"
+        ],
+        "title": "PlayerView",
+        "description": "One player, as everyone in the room sees them."
+      },
+      "RoomView": {
+        "properties": {
+          "room_id": {
+            "type": "string",
+            "title": "Room Id"
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "lobby",
+              "briefing"
+            ],
+            "title": "Phase"
+          },
+          "host": {
+            "type": "string",
+            "title": "Host"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerView"
+            },
+            "type": "array",
+            "title": "Players"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/Settings"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "room_id",
+          "phase",
+          "host",
+          "players",
+          "settings",
+          "expires_at"
+        ],
+        "title": "RoomView",
+        "description": "A room, as everyone in it sees it. Players are in the order they joined."
+      },
+      "Seat": {
+        "properties": {
+          "player_id": {
+            "type": "string",
+            "title": "Player Id"
+          },
+          "room": {
+            "$ref": "#/components/schemas/RoomView"
+          }
+        },
+        "type": "object",
+        "required": [
+          "player_id",
+          "room"
+        ],
+        "title": "Seat",
+        "description": "Which player you are, and the room you're in."
+      },
+      "Settings": {
+        "properties": {
+          "round_1": {
+            "type": "integer",
+            "title": "Round 1"
+          },
+          "standup_1": {
+            "type": "integer",
+            "title": "Standup 1"
+          },
+          "round_2": {
+            "type": "integer",
+            "title": "Round 2"
+          },
+          "standup_2": {
+            "type": "integer",
+            "title": "Standup 2"
+          },
+          "round_3": {
+            "type": "integer",
+            "title": "Round 3"
+          },
+          "final_standup": {
+            "type": "integer",
+            "title": "Final Standup"
+          },
+          "repair": {
+            "type": "integer",
+            "title": "Repair"
+          },
+          "company": {
+            "type": "string",
+            "enum": [
+              "random",
+              "geronimos",
+              "mvideo",
+              "blaute"
+            ],
+            "title": "Company"
+          }
+        },
+        "type": "object",
+        "required": [
+          "round_1",
+          "standup_1",
+          "round_2",
+          "standup_2",
+          "round_3",
+          "final_standup",
+          "repair",
+          "company"
+        ],
+        "title": "Settings",
+        "description": "What the host can change. Times are in seconds."
+      },
+      "Success": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "success"
+        ],
+        "title": "Success"
+      },
+      "ErrorMessage": {
+        "description": "Something you sent was refused.",
+        "properties": {
+          "type": {
+            "const": "error",
+            "default": "error",
+            "title": "Type",
+            "type": "string"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "error",
+          "message"
+        ],
+        "title": "ErrorMessage",
+        "type": "object"
+      },
+      "Range": {
+        "properties": {
+          "low": {
+            "title": "Low",
+            "type": "integer"
+          },
+          "high": {
+            "title": "High",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "low",
+          "high"
+        ],
+        "title": "Range",
+        "type": "object"
+      },
+      "RoomUpdated": {
+        "description": "Sent to everyone in the room when anything about it changes.",
+        "properties": {
+          "type": {
+            "const": "room_updated",
+            "default": "room_updated",
+            "title": "Type",
+            "type": "string"
+          },
+          "room": {
+            "$ref": "#/components/schemas/RoomView"
+          }
+        },
+        "required": [
+          "type",
+          "room"
+        ],
+        "title": "RoomUpdated",
+        "type": "object"
+      },
+      "StateSync": {
+        "description": "Everything you may see. Sent on every connect.",
+        "properties": {
+          "type": {
+            "const": "state_sync",
+            "default": "state_sync",
+            "title": "Type",
+            "type": "string"
+          },
+          "server_time": {
+            "title": "Server Time",
+            "type": "number"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "string"
+          },
+          "room": {
+            "$ref": "#/components/schemas/RoomView"
+          },
+          "timer_ranges": {
+            "$ref": "#/components/schemas/TimerRanges"
+          },
+          "min_players": {
+            "title": "Min Players",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "type",
+          "server_time",
+          "player_id",
+          "room",
+          "timer_ranges",
+          "min_players"
+        ],
+        "title": "StateSync",
+        "type": "object"
+      },
+      "TimerRanges": {
+        "description": "What the host may choose.\n\nUNDECIDED: these are temporary. The user will choose them after playtesting.\nSee the open questions in state.md.",
+        "properties": {
+          "round": {
+            "$ref": "#/components/schemas/Range",
+            "default": {
+              "low": 120,
+              "high": 600
+            }
+          },
+          "standup": {
+            "$ref": "#/components/schemas/Range",
+            "default": {
+              "low": 30,
+              "high": 300
+            }
+          },
+          "repair": {
+            "$ref": "#/components/schemas/Range",
+            "default": {
+              "low": 60,
+              "high": 300
+            }
+          }
+        },
+        "required": [
+          "round",
+          "standup",
+          "repair"
+        ],
+        "title": "TimerRanges",
+        "type": "object"
+      },
+      "ServerMessage": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/StateSync"
+          },
+          {
+            "$ref": "#/components/schemas/RoomUpdated"
+          },
+          {
+            "$ref": "#/components/schemas/ErrorMessage"
+          }
+        ],
+        "description": "Everything the server sends over the WebSocket. Check `type`."
+      }
+    }
+  },
+  "x-websocket": {
+    "path": "/ws",
+    "close_codes": {
+      "REPLACED": 4001,
+      "NOT_IN_ROOM": 4002,
+      "TOO_SLOW": 1013
+    }
+  }
+}

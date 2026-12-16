@@ -1,0 +1,171 @@
+# Who Dunnit: state
+
+**Read this file first, before doing anything.** It tracks progress across all chat sessions.
+
+- What to build and how to check it: `docs/tickets/`
+- Tools, structure and code rules: `docs/07-implementation-plan.md`
+- Rules for agents: `CLAUDE.md`
+
+## Right now
+
+| | |
+|---|---|
+| **Stage** | The lobby works on the server. No screens yet |
+| **Coding allowed?** | **Yes.** Approved by the user on 2026-12-17 |
+| **Next ticket** | 04. Ticket 03 is waiting for UI references |
+| **Last updated** | 2026-12-17, session `2026-12-17-lobby` |
+
+## Tickets
+
+| Ticket | Type | Blocked by | Status | Session | Proof or notes |
+|---|---|---|---|---|---|
+| [01 Scaffolding](docs/tickets/01-scaffolding.md) | Setup | User approval | REVIEW | `2026-12-17-scaffolding` | 18 tests and all checks pass. Only the first commit is left |
+| [02 Lobby](docs/tickets/02-lobby-backend.md) | Backend | 01 | DONE | `2026-12-17-lobby` | 87 tests and all checks pass. Also tried in a real browser |
+| [03 Lobby](docs/tickets/03-lobby-frontend.md) | Frontend | 02, UI references | BLOCKED | | Waiting for UI references |
+| [04 Code a task](docs/tickets/04-code-a-task-backend.md) | Backend | 02 | TODO | | |
+| [05 Finish a match](docs/tickets/05-finish-a-match-backend.md) | Backend | 04 | TODO | | |
+| [06 Play a match](docs/tickets/06-play-a-match-frontend.md) | Frontend | 03, 05 | TODO | | |
+| [07 Sabotage and jokes](docs/tickets/07-sabotage-and-jokes-backend.md) | Backend | 05 | TODO | | |
+| [08 Sabotage and jokes](docs/tickets/08-sabotage-and-jokes-frontend.md) | Frontend | 06, 07 | TODO | | |
+| [09 More companies](docs/tickets/09-more-companies-backend.md) | Backend | 07 | TODO | | |
+| [10 Go online](docs/tickets/10-go-online.md) | Hosting | 08, 09, servers and domain | TODO | | |
+
+**Statuses:** TODO, IN PROGRESS, BLOCKED (say why), REVIEW (waiting for the user), DONE
+
+### For the user
+| Task | Status | Notes |
+|---|---|---|
+| Approve the tickets and the start of coding | DONE | 2026-12-17 |
+| Provide UI references | TODO | Put them in `docs/ui-references/`. Needed before ticket 03 |
+| Play one match by hand with friends | TODO | Best before ticket 05 |
+| Choose servers and a domain | TODO | Needed before ticket 10 |
+
+## How to use this file
+
+**Starting**
+1. Read this whole file, then your ticket and everything in its "Read first" list.
+2. Pick a ticket whose blockers are all DONE. Don't take one that's IN PROGRESS.
+3. Set it to IN PROGRESS with your session name **before** writing code. Use the date and a short topic, such as `2026-12-20-lobby`.
+
+**Working**
+4. Do one ticket per session, and stay inside it. Never mix frontend and backend.
+5. If a frontend ticket needs a backend change, don't make it. Add it to Known problems and tell the user.
+6. If the user changes a game rule, update its doc first, then add it to Decisions.
+7. Reread this file just before editing it, and change only your own row. Another session may have updated it.
+
+**Finishing**
+8. Tick a criterion in the ticket file only after checking it.
+9. Set DONE only when every criterion is ticked. Add proof, such as `42 tests passed`.
+10. If you stop early, leave it IN PROGRESS and write exactly what's left in the session log.
+11. Update "Right now" and add a session log entry.
+
+If a ticket has been IN PROGRESS with no log entry for over a day, ask the user before taking it.
+
+## Open questions for the user
+
+Don't decide these yourself. Questions 2 and 3 must be answered in the design spec in ticket 03.
+
+1. Is React with TypeScript okay for the frontend?
+2. Should the website look like a fake office computer? This was suggested but not answered.
+3. Should everyone get a "Private notes" panel, so the imposter's extra panel doesn't give them away on screen? This was suggested but not answered.
+4. What ranges can the host choose for each timer? Until this is decided, keep temporary ranges in `config.py`.
+5. Should someone who closes their tab in the **lobby** lose their seat after a while? The docs only cover matches. For now they keep it until the room is deleted, so a host who vanishes blocks the start, and the room can't be used.
+
+## Decisions
+
+Newest first. The docs hold the full rules.
+
+| Date | Decision |
+|---|---|
+| 2026-12-17 | The game is called Who Dunnit |
+| 2026-12-17 | Code saves automatically and survives a refresh. See doc 03 |
+| 2026-12-17 | Work is split into as few tickets as possible. Each is a working piece, and never mixes frontend and backend |
+| 2026-12-17 | Frontend work always uses the references and design spec, so it can't start without them |
+| 2026-12-17 | No emojis in the frontend. This is a design rule, with no automatic check |
+| 2026-12-17 | Company colours chosen. See doc 05 |
+| 2026-12-17 | Disconnected players are removed after 2 minutes, changed from 60 seconds |
+| 2026-12-17 | The losing headline is "Imposters win" |
+| 2026-12-17 | The PM no longer says "muhehehe" |
+| 2026-12-17 | IPO jokes appear as casual callouts while coding |
+| 2026-12-17 | All code editing uses shared Yjs documents, so secret edits don't erase typing |
+| 2026-12-17 | All functions in a pack connect and end in one answer. 16 of 20 orders must pass |
+| 2026-12-17 | `machine_learn` twists only change the letters and words rules, never the cutoff |
+| 2026-12-17 | The chatbot is called imwong |
+| 2026-12-17 | Players talk on Discord, with no typing in standups |
+| 2026-12-16 | No accounts, database or Redis |
+| 2026-12-16 | Players write Python only |
+| 2026-12-16 | FastAPI backend, running as one process |
+
+## Known problems
+
+None yet. Add bugs here with the task they belong to, and remove them once fixed.
+
+## Commands
+
+Run these from the project folder in PowerShell.
+
+Install once:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+```
+
+Check everything in the backend and sandbox:
+
+```powershell
+.venv\Scripts\python tools/check.py
+```
+
+Fix formatting:
+
+```powershell
+.venv\Scripts\python -m ruff format backend sandbox tools
+```
+
+Update the contract file after changing an endpoint or message:
+
+```powershell
+.venv\Scripts\python -m tools.contract
+```
+
+Start the server, then open http://localhost:8000/health. Use this instead of `uvicorn` directly, which would skip the message limits:
+
+```powershell
+.venv\Scripts\python backend/run.py --reload
+```
+
+Ticket 03 must add the frontend commands.
+
+Found on the user's Windows computer on 2026-12-17: Python 3.13.5, Node 22.14.0, Docker 29.8.0, Git 2.47.1. Docker Desktop wasn't running, and ticket 04 needs it.
+
+## Session log
+
+Newest first. Keep each entry to about 5 lines.
+
+```
+### YYYY-MM-DD-topic
+- Did:
+- Checked:
+- Left to do:
+- Next agent should know:
+```
+
+### 2026-12-17-lobby
+- Did: ticket 02. Rooms, endpoints, WebSocket, scripted players in `backend/tests/scripted_players.py`, and `contract/openapi.json`. Added `WRONG_SITE` and close codes to doc 03.
+- Checked: all checks pass. 12 deliberate bugs were each caught. Cookie and two tabs tried in a real browser.
+- Left to do: nothing in this ticket. Nothing is committed yet, including ticket 01.
+- Next agent should know: after start, the room only shows the `briefing` phase, and ticket 04 takes over from there. Endpoints must be `async def`, because `rooms` relies on running in one thread.
+- For ticket 10: limits use the visitor's IP, so Caddy must pass on the real one. Nothing limits the size of a normal request's body yet, so set that in Caddy.
+
+### 2026-12-17-scaffolding
+- Did: ticket 01. Folders, module READMEs, config, health check, and one check command.
+- Checked: all checks pass, and each was proven to fail when something was broken on purpose.
+- Left to do: the first commit, if the user agrees.
+- Next agent should know: container limits are in the game server's config and get sent with each sandbox job, because the sandbox can't import the game server.
+
+### 2026-12-17-docs
+- Did: wrote all design docs, the implementation plan, 10 tickets and this file. Installed the `mattpocock-skills` plugin for the user. No code.
+- Checked: twist values were tested with throwaway scripts, which aren't in the project.
+- Left to do: get the user's approval to start, and answers to the open questions.
+- Next agent should know: the game hasn't been played by hand yet, so rules may still change.
