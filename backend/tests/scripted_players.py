@@ -67,8 +67,8 @@ def running_server(
         thread.join()
 
 
-def wait_until(condition: Callable[[], bool]) -> None:
-    deadline = time.monotonic() + PATIENCE
+def wait_until(condition: Callable[[], bool], patience: float = PATIENCE) -> None:
+    deadline = time.monotonic() + patience
     while not condition():
         assert time.monotonic() < deadline, "It never happened"
         time.sleep(0.01)
@@ -134,7 +134,15 @@ class ScriptedPlayer:
         assert isinstance(text, str)
         self.heard.append(text)
         message: Message = json.loads(text)
+        if message["type"] == "task_edit" and message["task"] == self.task:
+            self.doc.apply_update(base64.b64decode(message["update"]))
         return message
+
+    def catch_up(self) -> None:
+        """Read everything that has arrived so far."""
+        with contextlib.suppress(TimeoutError):
+            while True:
+                self.next_message(patience=0.2)
 
     def wait_for_room(self, condition: Callable[[Message], bool]) -> Message:
         """Listen until an update shows the room in some state."""
@@ -150,6 +158,16 @@ class ScriptedPlayer:
         while (message := self.next_message(deadline - time.monotonic()))["type"] != kind:
             pass
         return message
+
+    def wait_for_phase(self, phase: str) -> Message:
+        while (message := self.wait_for("phase_changed", patience=40))["phase"] != phase:
+            pass
+        return message
+
+    def wait_for_status(self, player_id: str, status: str) -> None:
+        wanted = {"type": "player_status", "player_id": player_id, "status": status}
+        while self.wait_for("player_status") != wanted:
+            pass
 
     def send(self, **message: object) -> None:
         assert self.socket
@@ -180,7 +198,8 @@ class ScriptedPlayer:
     def save_code(self, code: str) -> None:
         """Type code and wait until the server has it."""
         self.send_edit(self.type_code(code))
-        assert base64.b64decode(self.wait_for("code_saved")["state"]) == self.doc.get_state()
+        saved = base64.b64decode(self.wait_for("code_saved")["state"])
+        assert edits_in(saved) == edits_in(self.doc.get_state())
 
     def run_tests(self) -> Message:
         self.send(type="run_tests", task=self.task)
@@ -209,6 +228,18 @@ class ScriptedPlayer:
             self.set_cookie = header
             self.token = SimpleCookie(header)["session"].value
         return response
+
+
+def edits_in(state: bytes) -> dict[int, int]:
+    """How many edits each author made. Yjs lists the authors in no particular order."""
+    numbers, number, shift = [], 0, 0
+    for byte in state:  # Each number is split into groups of 7 bits, smallest first
+        number |= (byte & 127) << shift
+        shift += 7
+        if byte < 128:
+            numbers.append(number)
+            number, shift = 0, 0
+    return dict(zip(numbers[1::2], numbers[2::2], strict=True))
 
 
 def fill_room(address: str, players: int) -> list[ScriptedPlayer]:

@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 from app.config import Config, TimerRanges
 from app.errors import ErrorCode, GameError
-from app.match import Action, Match, MatchMessage, MatchView, Settings
+from app.match import Action, Match, MatchMessage, MatchView, PlayerStatus, Settings
 from app.rooms._views import PlayerView, RoomView, Seat
 from app.sandbox import Sandbox
 
@@ -19,6 +19,7 @@ class _Player:
     token: str = field(repr=False)  # Never let it reach a log
     nickname: str
     connected: bool = False
+    gone: bool = False  # Left a started match or was removed. Others still see their name
 
 
 @dataclass
@@ -26,11 +27,12 @@ class _Room:
     room_id: str
     creator_ip: str = field(repr=False)
     settings: Settings
-    expires_at: float
+    expires_at: float  # Moves when the match starts, and again at the results
     empty_since: float | None  # None while anyone is connected
     players: list[_Player] = field(default_factory=list)  # In joining order. The first is the host
     seats_given: int = 0
     match: Match | None = None  # None while in the lobby
+    finished: bool = False
 
     @property
     def started(self) -> bool:
@@ -46,15 +48,19 @@ class _Room:
         elif self.empty_since is None:
             self.empty_since = now
 
+    def status(self, player: _Player) -> PlayerStatus:
+        if player.gone:
+            return "removed"
+        if self.match:
+            return self.match.status(player.player_id)
+        return "connected" if player.connected else "reconnecting"
+
     def view(self) -> RoomView:
         return RoomView(
             room_id=self.room_id,
             phase=self.match.phase if self.match else "lobby",
             host=self.players[0].player_id,
-            players=[
-                PlayerView(p.player_id, p.nickname, "connected" if p.connected else "reconnecting")
-                for p in self.players
-            ],
+            players=[PlayerView(p.player_id, p.nickname, self.status(p)) for p in self.players],
             settings=self.settings,
             expires_at=None if self.started else self.expires_at,
         )
@@ -143,7 +149,12 @@ class Rooms:
         return self._add(room, token, nickname)
 
     def leave(self, token: str) -> None:
+        """Give up their seat, in the lobby or at the results."""
         room, player = self._require_seat(token)
+        if room.finished:
+            self._set_connected(token, False)
+            self._give_up_seat(player)
+            return
         self._require_lobby(room)
         room.players.remove(player)
         del self._room_of[token]
@@ -163,16 +174,25 @@ class Rooms:
                 ErrorCode.BAD_PLAYER_COUNT,
                 f"You need at least {self._rules.min_players} connected players.",
             )
-        token_of = {p.player_id: p.token for p in room.players}
+        player_of = {p.player_id: p for p in room.players}
+
+        def send(player_id: str, message: MatchMessage) -> None:
+            player = player_of[player_id]
+            if not player.gone:  # Otherwise they may already be in another room
+                self._send(player.token, message)
+
         room.match = Match(
             self._config,
             self._clock,
             self._sandbox,
             room.settings,
-            list(token_of),
+            list(player_of),
             self._rng.getrandbits(64),
-            lambda player_id, message: self._send(token_of[player_id], message),
+            send,
         )
+        for player in room.players:
+            room.match.set_connected(player.player_id, player.connected)
+        room.expires_at = self._clock() + self._longest_match(room.settings)
         return self._seat(token)
 
     def act(self, token: str, action: Action) -> None:
@@ -190,11 +210,7 @@ class Rooms:
     def move_time_forward(self) -> None:
         """Let every match act on its timers and finished work. Call this often."""
         for room in self._rooms.values():
-            try:
-                if room.match:
-                    room.match.move_time_forward()
-            except Exception:  # One broken match mustn't stop the others
-                log.exception("A match couldn't move on")
+            self._move_match_forward(room)
 
     def connect(self, token: str) -> Seat:
         """Their live connection opened."""
@@ -207,7 +223,7 @@ class Rooms:
 
     def find(self, token: str) -> Seat | None:
         """The seat this token belongs to, if it has one."""
-        self.tidy()
+        self._catch_up(token)
         return self._seat(token) if token in self._room_of else None
 
     def tidy(self) -> None:
@@ -216,7 +232,8 @@ class Rooms:
         for room in [r for r in self._rooms.values() if self._is_over(r, now)]:
             del self._rooms[room.room_id]
             for player in room.players:
-                del self._room_of[player.token]
+                if not player.gone:
+                    del self._room_of[player.token]
             log.info("Room deleted. Rooms open: %d", len(self._rooms))
 
     def _is_over(self, room: _Room, now: float) -> bool:
@@ -227,7 +244,42 @@ class Rooms:
         )
         if room.empty_since is not None and now >= room.empty_since + empty_limit:
             return True
-        return not room.started and now >= room.expires_at
+        return now >= room.expires_at
+
+    def _longest_match(self, settings: Settings) -> int:
+        """A safety limit, in case a match gets stuck."""
+        timers = (
+            self._config.timers.briefing,
+            *(settings.round_1, settings.round_2, settings.round_3),
+            *(settings.standup_1, settings.standup_2, settings.final_standup),
+            settings.repair,
+        )
+        return sum(timers) + self._rules.match_overrun_limit
+
+    def _catch_up(self, token: str) -> None:
+        """Delete old rooms, and bring this player's match up to date."""
+        self.tidy()
+        if room := self._room_of.get(token):
+            self._move_match_forward(room)
+
+    def _move_match_forward(self, room: _Room) -> None:
+        if room.match is None:
+            return
+        try:
+            room.match.move_time_forward()
+        except Exception:  # One broken match mustn't stop the others
+            log.exception("A match couldn't move on")
+        for player in room.players:
+            if not player.gone and room.match.status(player.player_id) == "removed":
+                self._give_up_seat(player)
+        if room.match.phase == "results" and not room.finished:
+            room.finished = True
+            room.expires_at = self._clock() + self._rules.results_deleted_after
+
+    def _give_up_seat(self, player: _Player) -> None:
+        """They're free to join another room, but this one remembers their name."""
+        player.gone = True
+        del self._room_of[player.token]
 
     def _add(self, room: _Room, token: str, nickname: str) -> Seat:
         room.add_player(token, nickname)
@@ -239,6 +291,8 @@ class Rooms:
     def _set_connected(self, token: str, connected: bool) -> Seat:
         room, player = self._require_seat(token)
         player.connected = connected
+        if room.match:
+            room.match.set_connected(player.player_id, connected)
         room.check_if_empty(self._clock())
         return self._seat(token)
 
@@ -247,7 +301,7 @@ class Rooms:
         return Seat(player.player_id, room.view())
 
     def _require_seat(self, token: str) -> tuple[_Room, _Player]:
-        self.tidy()
+        self._catch_up(token)
         room = self._room_of.get(token)
         if room is None:
             raise GameError(ErrorCode.NOT_IN_ROOM, "You're not in a room.")

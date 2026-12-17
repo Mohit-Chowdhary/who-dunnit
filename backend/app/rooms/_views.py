@@ -3,10 +3,9 @@
 from dataclasses import dataclass
 from typing import Literal
 
-from app.match import MatchPhase, Settings
+from app.match import MatchPhase, PlayerStatus, Settings
 
 Phase = Literal["lobby"] | MatchPhase
-PlayerStatus = Literal["connected", "reconnecting"]
 
 
 @dataclass(frozen=True)

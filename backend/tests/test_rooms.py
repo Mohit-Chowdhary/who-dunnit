@@ -1,6 +1,7 @@
 """Lobby rules that depend on time or are awkward to reach through the real server."""
 
 import random
+from concurrent.futures import Future
 from dataclasses import replace
 
 import pytest
@@ -115,6 +116,19 @@ def test_started_room_outlives_the_lobby_limit(rooms: Rooms, clock: FakeClock) -
     assert rooms.find("a")
     clock.advance(1)
     assert rooms.find("a") is None
+
+
+def test_stuck_match_is_deleted_15_minutes_after_its_timers_should_have_ended(
+    rooms: Rooms, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stuck: Future[None] = Future()
+    monkeypatch.setattr("app.match._match.create_match", lambda *_: stuck.result())
+    started_room(rooms)
+    clock.advance(20 + 3 * 240 + 90 + 150 + 90 + 180 + 15 * 60 - 1)
+    assert rooms.find("a")
+    clock.advance(1)
+    assert rooms.find("a") is None
+    stuck.set_result(None)
 
 
 # Limits on rooms

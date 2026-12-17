@@ -1,11 +1,13 @@
 """Stands in for the sandbox service, to see what it's sent and to make it misbehave."""
 
 import contextlib
+import re
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from typing import Any
 
 from app.config import Config
+from app.packs import MatchContent
 from app.sandbox import Sandbox
 from fastapi import FastAPI, Response
 
@@ -17,6 +19,19 @@ Job = dict[str, Any]
 def all_zero(job: Job) -> dict[str, Any]:
     """Every input returns 0."""
     return {"results": [{"value": 0, "error": None} for _ in job["inputs"]], "printed": ""}
+
+
+def solve(job: Job, content: MatchContent) -> dict[str, Any]:
+    """Code that says "# knows 2" answers as perfect code from round 2 would. Other code crashes."""
+    knows = re.search(r"# knows (\d)", job["code"])
+    if not knows:
+        return {
+            "results": [{"value": None, "error": "broken"} for _ in job["inputs"]],
+            "printed": "",
+        }
+    task, twists = content.task(job["function"]), range(1, int(knows[1]))
+    values = [task.solve(tuple(inputs), twists) for inputs in job["inputs"]]
+    return {"results": [{"value": value, "error": None} for value in values], "printed": ""}
 
 
 class FakeSandbox:

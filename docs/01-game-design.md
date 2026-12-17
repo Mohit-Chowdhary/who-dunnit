@@ -67,6 +67,8 @@ See `02-task-packs.md` for how tests are built.
 
 - Each active player has one vote, or can skip. They can change it until the standup ends.
 - The player with the most votes is out. If there's a tie, or "skip" has the most votes, nobody is out.
+- Only votes that were cast count. Someone who does nothing isn't skipping.
+- You can't vote for yourself. If a player is removed, votes by them and for them are dropped.
 - The game doesn't say whether a voted-out player was the imposter until the results screen. The match continues either way, so nobody knows if they got the right person.
 - Voted-out players can watch, but can't edit or vote.
 - Their task becomes an **opened task**.
@@ -116,8 +118,10 @@ Then check these in order:
 | Otherwise | Keep playing |
 
 - In an **early final vote**, the vote decides the winner because the code isn't finished. If the imposter isn't voted out, they win.
+- If this happens during round 1, the round ends at once and the code is scored before the vote. Otherwise round 1 runs its full time.
 - Voted-out players don't count as active, so nothing changes if they leave.
 - These checks stop once the final vote ends. After that, only the system tests matter.
+- Nobody is removed after the final vote, so someone who leaves during repair keeps their place and can come back for the results.
 
 ## imwong
 

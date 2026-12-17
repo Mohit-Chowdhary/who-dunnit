@@ -63,6 +63,8 @@ class RoomRules:
 @dataclass(frozen=True)
 class MatchRules:
     reconnect_time: int = 120
+    too_few_players: int = 2  # The imposter wins with this many active players or fewer
+    early_vote_players: int = 3  # With this many left early on, vote straight away
     tests_per_task: int = 10
     visible_tests: int = 2
     system_orders: int = 20
@@ -71,6 +73,7 @@ class MatchRules:
     halfway: float = 0.5  # imwong unlocks, and the secret edit closes
     order_candidates: int = 1500  # Random orders made, to pick the system orders from
     scoring_time: int = 30  # Then anything unfinished counts as failed
+    system_tests_time: int = 60  # The same, for the whole of the system tests
     closer_deadline: float = 0.75  # How much time is left when the PM moves the deadline
     secret_edit_max_length: int = 80
     imwong_correct_chance: float = 0.15

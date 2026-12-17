@@ -19,4 +19,4 @@ A refused action raises `GameError`. Call it from one thread only: actions never
 
 Seats, hosts, tokens, locks and expiry.
 
-Built in ticket 02. Ticket 04 added the match.
+Built in ticket 02. Ticket 04 added the match, and ticket 05 added removed players and the results.

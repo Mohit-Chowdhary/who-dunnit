@@ -32,6 +32,9 @@ Draft based on your endpoint ideas. Normal endpoints handle the lobby, and one W
 
 ### `POST /leave`
 - If the host leaves, the player who joined next becomes host.
+- At the results, the others still see the name of someone who left.
+
+A player removed for disconnecting loses their seat straight away, so they can join another room.
 
 ### `POST /settings`
 - The server checks every value against the allowed ranges, then sends `room_updated` to everyone.
@@ -88,7 +91,7 @@ Messages are JSON with a `type`:
 | Type | Data | Allowed when |
 |---|---|---|
 | `task_edit` | `task`, Yjs update | Your own task during rounds, or an opened task during rounds and repair |
-| `cursor` | `task`, position | Opened tasks only |
+| `cursor` | `task`, `anchor`, `head` | Opened tasks you can edit. Character positions, the same number if nothing is selected |
 | `run_tests` | `task` | Rounds and repair, for a task you can edit |
 | `ask_imwong` | `task` | After imwong unlocks |
 | `vote` | `target`, or `null` to skip | Standup 2, final standup, early final vote |
@@ -100,16 +103,16 @@ Messages are JSON with a `type`:
 | Type | Data |
 |---|---|
 | `room_updated` | Players, host, settings, phase, who is connected |
-| `phase_changed` | `phase`, `ends_at` |
+| `phase_changed` | `phase`, `ends_at`. Sent again with the same phase if its end moves |
 | `player_status` | `player_id`, and connected, reconnecting, removed or voted out |
 | `standup_data` | Scores and requirements. Code too, from standup 2 |
-| `vote_result` | Who is out, or nobody |
-| `task_opened` | Task, code, visible tests |
+| `vote_result` | `out`: who is out, or `null` |
+| `task_opened` | Task, code, visible tests. Sent again when each round and repair starts, because the requirements and tests change |
 | `task_edit` | Edits to an opened task |
-| `cursor` | Named cursor positions in an opened task |
+| `cursor` | Whose, which task, and where. Each player has one cursor, so a new position replaces the old one, even in another task |
 | `pm_message` | The PM's text |
 | `imwong_unlocked` | Nothing |
-| `game_over` | Winner, reason, imposter, system test results and score, PM ending |
+| `game_over` | Winner, reason, imposter, which of the 20 orders passed, every task's twists, PM ending |
 
 ### Server sends to one player
 
@@ -117,7 +120,7 @@ Messages are JSON with a `type`:
 |---|---|
 | `state_sync` | Everything that player may see. Sent on every connect. Also has the server's clock, the allowed timer ranges and the minimum players |
 | `your_role` | Civilian or imposter |
-| `your_task` | Requirements so far, starter code, 2 visible tests |
+| `your_task` | Requirements so far, starter code, 2 visible tests. Sent when each round and repair starts, unless your task has been opened |
 | `twist_peek` | The imposter's own next twist |
 | `target_code` | The chosen victim's current code, for the imposter |
 | `code_saved` | `task`, and which edits the server now has. Sent after every accepted edit |
@@ -147,7 +150,7 @@ The Yjs document keeps its text under the name `code`. Updates and state vectors
 
 ## Phases
 
-When a round's time is up, editing locks at once but the phase doesn't change until every score is in. That usually takes about a second, and never more than 30. Anything unfinished by then counts as failed.
+When a round's time is up, editing locks at once but the phase doesn't change until every score is in. That usually takes about a second, and never more than 30. Anything unfinished by then counts as failed. The system tests work the same way, but get 60 seconds because the functions run one after another.
 
 `lobby` → `briefing` → `round_1` → `standup_1` → `round_2` → `standup_2` → `round_3` → `final_standup` → `repair` → `system_tests` → `results`
 

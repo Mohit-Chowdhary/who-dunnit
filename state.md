@@ -10,10 +10,10 @@
 
 | | |
 |---|---|
-| **Stage** | Players can join, code and test a Geronimos task, and be scored after round 1. There are no screens for it yet |
+| **Stage** | Scripted players can finish a whole Geronimos match, from lobby to results. There are no screens for it yet |
 | **Coding allowed?** | **Yes.** Approved by the user on 2026-12-17 |
-| **Next ticket** | 05 |
-| **Last updated** | 2026-12-17, session `2026-12-17-code-a-task` |
+| **Next ticket** | 06 or 07. They can run at the same time |
+| **Last updated** | 2026-12-17, session `2026-12-17-finish-a-match` |
 
 ## Tickets
 
@@ -23,7 +23,7 @@
 | [02 Lobby](docs/tickets/02-lobby-backend.md) | Backend | 01 | DONE | `2026-12-17-lobby` | 87 tests and all checks pass. Also tried in a real browser |
 | [03 Lobby](docs/tickets/03-lobby-frontend.md) | Frontend | 02, UI references | DONE | `2026-12-17-design` | 48 quick tests and 4 real browser tests pass. The user approved the pages |
 | [04 Code a task](docs/tickets/04-code-a-task-backend.md) | Backend | 02 | DONE | `2026-12-17-code-a-task` | 190 tests and all checks pass. 3,000 matches checked, slowest created in 6.8 seconds. Scoring 6 players took 0.8 seconds |
-| [05 Finish a match](docs/tickets/05-finish-a-match-backend.md) | Backend | 04 | TODO | | |
+| [05 Finish a match](docs/tickets/05-finish-a-match-backend.md) | Backend | 04 | DONE | `2026-12-17-finish-a-match` | 344 tests and all checks pass. A whole match with real code takes about 14 seconds on a fake clock |
 | [06 Play a match](docs/tickets/06-play-a-match-frontend.md) | Frontend | 03, 05 | TODO | | |
 | [07 Sabotage and jokes](docs/tickets/07-sabotage-and-jokes-backend.md) | Backend | 05 | TODO | | |
 | [08 Sabotage and jokes](docs/tickets/08-sabotage-and-jokes-frontend.md) | Frontend | 06, 07 | TODO | | |
@@ -68,13 +68,15 @@ Don't decide these yourself.
 
 1. What ranges can the host choose for each timer? Until this is decided, keep temporary ranges in `config.py`.
 2. Should someone who closes their tab in the **lobby** lose their seat after a while? The docs only cover matches. For now they keep it until the room is deleted, so a host who vanishes blocks the start, and the room can't be used.
-
 ## Decisions
 
 Newest first. The docs hold the full rules.
 
 | Date | Decision |
 |---|---|
+| 2026-12-17 | Not voting isn't a skip, and you can't vote for yourself. See doc 01 |
+| 2026-12-17 | Nobody is removed after the final vote, including during repair. See doc 01 |
+| 2026-12-17 | Round 1 only ends early when too few players remain. See doc 01 |
 | 2026-12-17 | Lobby timers are sliders in 5-second steps, not dropdowns. See doc 11 |
 | 2026-12-17 | The design spec is approved, including a light "old computer" look and a "Private notes" tab for everyone |
 | 2026-12-17 | The frontend uses React and TypeScript |
@@ -208,6 +210,13 @@ Newest first. Keep each entry to about 5 lines.
 - Left to do:
 - Next agent should know:
 ```
+
+### 2026-12-17-finish-a-match
+- Did: ticket 05. Every phase, voting, opened tasks, repair, system tests, leaving and cleanup. Updated docs 01 and 03.
+- Checked: every criterion. 21 deliberate bugs were each caught by a test. Full matches with 4, 5 and 6 players ran real code in Docker, won and lost.
+- Left to do: nothing in this ticket. Nothing is committed yet. No real people have played it.
+- For ticket 06: round 1 can end early, so `phase_changed` may repeat a phase with a new `ends_at`. Votes get no reply unless refused. `task` is null once your own task is opened; look in `opened_tasks`. Compare Yjs state vectors by their contents, never as bytes.
+- For ticket 07: the secrets test is `check_secrets` in `backend/tests/test_whole_match.py`. Its checks for `"twist` and `"kind"` may need narrowing for `twist_peek`. `ROUND` in `match/_match.py` says which round's rules each phase uses.
 
 ### 2026-12-17-code-a-task
 - Did: ticket 04. `packs` with Geronimos, the sandbox service and its client, `match` up to standup 1, and the nickname limit of 12. Updated docs 02, 03 and 06.

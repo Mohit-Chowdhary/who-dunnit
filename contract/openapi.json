@@ -544,7 +544,9 @@
             "type": "string",
             "enum": [
               "connected",
-              "reconnecting"
+              "reconnecting",
+              "removed",
+              "voted_out"
             ],
             "title": "Status"
           }
@@ -575,7 +577,15 @@
                 "enum": [
                   "briefing",
                   "round_1",
-                  "standup_1"
+                  "standup_1",
+                  "round_2",
+                  "standup_2",
+                  "round_3",
+                  "final_standup",
+                  "repair",
+                  "system_tests",
+                  "early_final_vote",
+                  "results"
                 ]
               }
             ],
@@ -733,6 +743,42 @@
         "title": "CodeSaved",
         "type": "object"
       },
+      "CursorMoved": {
+        "description": "Someone else's only cursor. See `Cursor`.",
+        "properties": {
+          "type": {
+            "const": "cursor",
+            "default": "cursor",
+            "title": "Type",
+            "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "string"
+          },
+          "anchor": {
+            "title": "Anchor",
+            "type": "integer"
+          },
+          "head": {
+            "title": "Head",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "type",
+          "task",
+          "player_id",
+          "anchor",
+          "head"
+        ],
+        "title": "CursorMoved",
+        "type": "object"
+      },
       "ErrorMessage": {
         "description": "Something you sent was refused.",
         "properties": {
@@ -758,6 +804,52 @@
         "title": "ErrorMessage",
         "type": "object"
       },
+      "FinishedTask": {
+        "description": "A task with both of its twists, shown once the match is over.",
+        "properties": {
+          "player_id": {
+            "title": "Player Id",
+            "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "requirements": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Requirements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "player_id",
+          "task",
+          "requirements"
+        ],
+        "title": "FinishedTask",
+        "type": "object"
+      },
+      "GameOver": {
+        "properties": {
+          "type": {
+            "const": "game_over",
+            "default": "game_over",
+            "title": "Type",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ResultView"
+          }
+        },
+        "required": [
+          "type",
+          "result"
+        ],
+        "title": "GameOver",
+        "type": "object"
+      },
       "MatchView": {
         "description": "Everything one player may know about the match right now.",
         "properties": {
@@ -765,7 +857,15 @@
             "enum": [
               "briefing",
               "round_1",
-              "standup_1"
+              "standup_1",
+              "round_2",
+              "standup_2",
+              "round_3",
+              "final_standup",
+              "repair",
+              "system_tests",
+              "early_final_vote",
+              "results"
             ],
             "title": "Phase",
             "type": "string"
@@ -808,10 +908,37 @@
               }
             ]
           },
+          "opened_tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskView"
+            },
+            "title": "Opened Tasks",
+            "type": "array"
+          },
           "standup": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/StandupView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "my_vote": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MyVote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResultView"
               },
               {
                 "type": "null"
@@ -825,12 +952,37 @@
           "company",
           "role",
           "task",
-          "standup"
+          "opened_tasks",
+          "standup",
+          "my_vote",
+          "result"
         ],
         "title": "MatchView",
         "type": "object"
       },
+      "MyVote": {
+        "description": "Your own vote. `target` is null if you skipped.",
+        "properties": {
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "title": "MyVote",
+        "type": "object"
+      },
       "PhaseChanged": {
+        "description": "Also sent with the same phase if its end moves.",
         "properties": {
           "type": {
             "const": "phase_changed",
@@ -842,7 +994,15 @@
             "enum": [
               "briefing",
               "round_1",
-              "standup_1"
+              "standup_1",
+              "round_2",
+              "standup_2",
+              "round_3",
+              "final_standup",
+              "repair",
+              "system_tests",
+              "early_final_vote",
+              "results"
             ],
             "title": "Phase",
             "type": "string"
@@ -867,6 +1027,37 @@
         "title": "PhaseChanged",
         "type": "object"
       },
+      "PlayerStatusChanged": {
+        "properties": {
+          "type": {
+            "const": "player_status",
+            "default": "player_status",
+            "title": "Type",
+            "type": "string"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "connected",
+              "reconnecting",
+              "removed",
+              "voted_out"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "player_id",
+          "status"
+        ],
+        "title": "PlayerStatusChanged",
+        "type": "object"
+      },
       "Range": {
         "properties": {
           "low": {
@@ -883,6 +1074,67 @@
           "high"
         ],
         "title": "Range",
+        "type": "object"
+      },
+      "ResultView": {
+        "properties": {
+          "winner": {
+            "enum": [
+              "civilians",
+              "imposter"
+            ],
+            "title": "Winner",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "system_tests",
+              "early_vote",
+              "imposter_left",
+              "too_few_players"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "imposter": {
+            "title": "Imposter",
+            "type": "string"
+          },
+          "orders": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "boolean"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orders"
+          },
+          "orders_to_win": {
+            "title": "Orders To Win",
+            "type": "integer"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/FinishedTask"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "winner",
+          "reason",
+          "imposter",
+          "orders",
+          "orders_to_win",
+          "tasks"
+        ],
+        "title": "ResultView",
         "type": "object"
       },
       "RoomUpdated": {
@@ -990,6 +1242,52 @@
         "title": "StateSync",
         "type": "object"
       },
+      "TaskEdited": {
+        "description": "Someone else's edit to an opened task, as a Yjs update in base64.",
+        "properties": {
+          "type": {
+            "const": "task_edit",
+            "default": "task_edit",
+            "title": "Type",
+            "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "update": {
+            "title": "Update",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "task",
+          "update"
+        ],
+        "title": "TaskEdited",
+        "type": "object"
+      },
+      "TaskOpened": {
+        "description": "Sent when a task opens, and again for each opened task when a round or repair starts.",
+        "properties": {
+          "type": {
+            "const": "task_opened",
+            "default": "task_opened",
+            "title": "Type",
+            "type": "string"
+          },
+          "task": {
+            "$ref": "#/components/schemas/TaskView"
+          }
+        },
+        "required": [
+          "type",
+          "task"
+        ],
+        "title": "TaskOpened",
+        "type": "object"
+      },
       "TaskScore": {
         "description": "How one player's task is going, as everyone sees it at a standup.",
         "properties": {
@@ -1015,6 +1313,17 @@
           "total": {
             "title": "Total",
             "type": "integer"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
           }
         },
         "required": [
@@ -1022,13 +1331,14 @@
           "task",
           "requirements",
           "passed",
-          "total"
+          "total",
+          "code"
         ],
         "title": "TaskScore",
         "type": "object"
       },
       "TaskView": {
-        "description": "Your task. `code` is the whole Yjs document in base64, with its text under \"code\".",
+        "description": "A task you can see. `code` is its whole Yjs document in base64, with its text in \"code\".",
         "properties": {
           "name": {
             "title": "Name",
@@ -1196,6 +1506,34 @@
         "title": "VisibleTest",
         "type": "object"
       },
+      "VoteResult": {
+        "description": "Who is out, or null for nobody. Never says whether they were the imposter.",
+        "properties": {
+          "type": {
+            "const": "vote_result",
+            "default": "vote_result",
+            "title": "Type",
+            "type": "string"
+          },
+          "out": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Out"
+          }
+        },
+        "required": [
+          "type",
+          "out"
+        ],
+        "title": "VoteResult",
+        "type": "object"
+      },
       "YourRole": {
         "properties": {
           "type": {
@@ -1221,7 +1559,7 @@
         "type": "object"
       },
       "YourTask": {
-        "description": "Sent when a round starts.",
+        "description": "Your private task. Sent when a round or repair starts.",
         "properties": {
           "type": {
             "const": "your_task",
@@ -1240,8 +1578,40 @@
         "title": "YourTask",
         "type": "object"
       },
+      "Cursor": {
+        "description": "Where your cursor is in an opened task, counted in characters as JavaScript does.\n\nThe selection runs from `anchor` to `head`. They're the same if nothing is selected.",
+        "properties": {
+          "type": {
+            "const": "cursor",
+            "title": "Type",
+            "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "anchor": {
+            "minimum": 0,
+            "title": "Anchor",
+            "type": "integer"
+          },
+          "head": {
+            "minimum": 0,
+            "title": "Head",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "type",
+          "task",
+          "anchor",
+          "head"
+        ],
+        "title": "Cursor",
+        "type": "object"
+      },
       "RunTests": {
-        "description": "Run your code against the 2 visible tests.",
+        "description": "Run a task you may edit against its 2 visible tests.",
         "properties": {
           "type": {
             "const": "run_tests",
@@ -1286,6 +1656,33 @@
         "title": "TaskEdit",
         "type": "object"
       },
+      "Vote": {
+        "description": "Vote a player out, or skip with null. Replaces your earlier vote.",
+        "properties": {
+          "type": {
+            "const": "vote",
+            "title": "Type",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "type",
+          "target"
+        ],
+        "title": "Vote",
+        "type": "object"
+      },
       "ServerMessage": {
         "anyOf": [
           {
@@ -1301,10 +1698,22 @@
             "$ref": "#/components/schemas/PhaseChanged"
           },
           {
+            "$ref": "#/components/schemas/PlayerStatusChanged"
+          },
+          {
             "$ref": "#/components/schemas/YourRole"
           },
           {
             "$ref": "#/components/schemas/YourTask"
+          },
+          {
+            "$ref": "#/components/schemas/TaskOpened"
+          },
+          {
+            "$ref": "#/components/schemas/TaskEdited"
+          },
+          {
+            "$ref": "#/components/schemas/CursorMoved"
           },
           {
             "$ref": "#/components/schemas/CodeSaved"
@@ -1314,6 +1723,12 @@
           },
           {
             "$ref": "#/components/schemas/StandupData"
+          },
+          {
+            "$ref": "#/components/schemas/VoteResult"
+          },
+          {
+            "$ref": "#/components/schemas/GameOver"
           }
         ],
         "description": "Everything the server sends over the WebSocket. Check `type`."
@@ -1321,8 +1736,10 @@
       "PlayerMessage": {
         "discriminator": {
           "mapping": {
+            "cursor": "#/components/schemas/Cursor",
             "run_tests": "#/components/schemas/RunTests",
-            "task_edit": "#/components/schemas/TaskEdit"
+            "task_edit": "#/components/schemas/TaskEdit",
+            "vote": "#/components/schemas/Vote"
           },
           "propertyName": "type"
         },
@@ -1332,6 +1749,12 @@
           },
           {
             "$ref": "#/components/schemas/RunTests"
+          },
+          {
+            "$ref": "#/components/schemas/Cursor"
+          },
+          {
+            "$ref": "#/components/schemas/Vote"
           }
         ],
         "description": "Everything a player can send over the WebSocket."

@@ -1,6 +1,8 @@
 import logging
 import random
-from collections.abc import Callable, Sequence
+from base64 import b64encode
+from collections import Counter
+from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 
@@ -10,23 +12,39 @@ from app.match._code import SharedCode
 from app.match._messages import (
     Action,
     CodeSaved,
+    Cursor,
+    CursorMoved,
+    FinishedTask,
+    GameOver,
     MatchMessage,
     MatchPhase,
     MatchView,
+    MyVote,
     PhaseChanged,
+    PlayerStatus,
+    PlayerStatusChanged,
+    Reason,
+    ResultView,
     Role,
+    RunTests,
     Settings,
     StandupData,
     StandupView,
     TaskEdit,
+    TaskEdited,
+    TaskOpened,
     TaskScore,
     TaskView,
     TestOutcome,
     TestResult,
     VisibleTest,
+    Vote,
+    VoteResult,
+    Winner,
     YourRole,
     YourTask,
 )
+from app.match._system_tests import SystemTests
 from app.packs import (
     CompanyName,
     MatchContent,
@@ -43,6 +61,26 @@ log = logging.getLogger(__name__)
 LONGEST_SHOWN = 500  # Characters of a returned value
 COMPANIES: tuple[CompanyName, ...] = ("geronimos", "mvideo", "blaute")
 
+# Which round's requirements and visible tests each phase uses
+ROUND: dict[MatchPhase, int] = {
+    "round_1": 1,
+    "standup_1": 1,
+    "early_final_vote": 1,
+    "round_2": 2,
+    "standup_2": 2,
+    "round_3": 3,
+    "final_standup": 3,
+    "repair": 3,
+    "system_tests": 3,
+    "results": 3,
+}
+ROUNDS: tuple[MatchPhase, ...] = ("round_1", "round_2", "round_3")
+CODE_SHOWN: tuple[MatchPhase, ...] = ("standup_2", "final_standup")
+VOTES: tuple[MatchPhase, ...] = (*CODE_SHOWN, "early_final_vote")
+STANDUPS: tuple[MatchPhase, ...] = ("standup_1", *VOTES)
+UNFINISHED: tuple[MatchPhase, ...] = ("briefing", "round_1", "standup_1")
+AFTER_FINAL_VOTE: tuple[MatchPhase, ...] = ("repair", "system_tests", "results")
+
 _creators = ThreadPoolExecutor(2, "create-match")  # Creating a match is too slow for the event loop
 
 
@@ -52,9 +90,29 @@ class _PlayerTask:
 
     content: TaskContent
     code: SharedCode
+    is_open: bool = False
     passed: int = 0  # At the last standup
+
+
+@dataclass
+class _TestRun:
+    """A player running the visible tests of a task."""
+
+    task: _PlayerTask
+    tests: list[Test]
+    run: Future[Run]
+
+
+@dataclass
+class _Player:
+    disconnected_at: float | None = None
+    out: PlayerStatus | None = None  # Removed or voted out. Never changes back
     last_run: float = float("-inf")
-    running: Future[Run] | None = None
+    testing: _TestRun | None = None
+
+    @property
+    def status(self) -> PlayerStatus:
+        return self.out or ("connected" if self.disconnected_at is None else "reconnecting")
 
 
 @dataclass
@@ -62,7 +120,22 @@ class _Scoring:
     """All 10 tests running for everyone, after a round's time is up."""
 
     give_up_at: float
-    runs: dict[str, Future[Run]]  # By player
+    runs: dict[str, Future[Run]]  # By the task's owner
+
+
+@dataclass
+class _Deciding:
+    """The system tests running."""
+
+    give_up_at: float
+    tests: SystemTests
+
+
+@dataclass
+class _Result:
+    winner: Winner
+    reason: Reason
+    orders: list[bool] | None = None
 
 
 class Match:
@@ -86,17 +159,21 @@ class Match:
         self._clock = clock
         self._sandbox = sandbox
         self._settings = settings
-        self._players = list(players)
+        self._players = {player: _Player() for player in players}
         self._send = send
 
         rng = random.Random(seed)
-        self._imposter = rng.choice(self._players)
+        self._imposter = rng.choice(list(players))
         self._company = rng.choice(COMPANIES) if settings.company == "random" else settings.company
         self._creating: Future[MatchContent] = _creators.submit(
             create_match, self._company, len(players), rng.getrandbits(64), config.match
         )
-        self._tasks: dict[str, _PlayerTask] = {}  # By player. Empty until round 1
+        self._tasks: dict[str, _PlayerTask] = {}  # By owner. Empty until round 1
         self._scoring: _Scoring | None = None
+        self._too_few_left = False  # Go to an early final vote after scoring round 1
+        self._votes: dict[str, str | None] = {}  # In this standup, by voter. None is a skip
+        self._deciding: _Deciding | None = None
+        self._result: _Result | None = None
         self._phase: MatchPhase = "briefing"
         self._ends_at: float | None = clock() + config.timers.briefing
         for player in self._players:
@@ -107,37 +184,91 @@ class Match:
     def phase(self) -> MatchPhase:
         return self._phase
 
+    def status(self, player: str) -> PlayerStatus:
+        return self._players[player].status
+
+    def set_connected(self, player: str, connected: bool) -> None:
+        """Their live connection opened or closed. They're removed if it stays closed too long."""
+        self.move_time_forward()
+        person = self._players[player]
+        if connected == (person.disconnected_at is None):
+            return
+        person.disconnected_at = None if connected else self._clock()
+        if not person.out:
+            self._announce_status(player)
+
     def handle(self, player: str, action: Action) -> None:
         """Do something a player asked for, or raise GameError."""
         self.move_time_forward()
-        task = self._editable_task(player, action.task)
-        if isinstance(action, TaskEdit):
-            task.code.edit(action.update)
-            self._send(player, CodeSaved(task=task.content.name, state=task.code.state))
-        else:
-            self._run_visible_tests(task)
+        match action:
+            case TaskEdit():
+                self._edit(player, action)
+            case RunTests():
+                self._run_visible_tests(player, self._editable_task(player, action.task))
+            case Cursor():
+                self._move_cursor(player, action)
+            case Vote():
+                self._vote(player, action.target)
 
     def move_time_forward(self) -> None:
-        """Change phase if it's time, and pass on finished test runs. Call this often."""
-        if self._phase == "briefing" and self._time_is_up() and self._creating.done():
-            self._start_round_1(self._creating.result())
-        elif self._phase == "round_1":
-            if self._time_is_up():
-                self._score_round()
-            else:
-                self._pass_on_test_results()
+        """Do whatever is due: remove missing players, change phase, pass on finished test runs.
+
+        Call this often.
+        """
+        self._remove_missing_players()
+        if self._deciding:
+            self._finish_system_tests(self._deciding)
+        elif not self._time_is_up():
+            self._pass_on_test_results()
+        elif self._phase == "briefing":
+            if self._creating.done():
+                self._create_tasks(self._creating.result())
+                self._start_coding("round_1", self._settings.round_1)
+        elif self._phase in ROUNDS:
+            self._score_round()
+        elif self._phase == "standup_1":
+            self._start_coding("round_2", self._settings.round_2)
+        elif self._phase == "repair":
+            self._start_system_tests()
+        else:
+            self._finish_vote()
 
     def view(self, player: str) -> MatchView:
         """Everything this player may see right now."""
         self.move_time_forward()
+        mine = self._tasks.get(player)
         return MatchView(
             phase=self._phase,
             ends_at=self._ends_at,
             company=self._company,
             role=self._role(player),
-            task=self._task_view(player) if self._tasks else None,
-            standup=self._standup_view() if self._phase == "standup_1" else None,
+            task=self._task_view(player, mine) if mine and not mine.is_open else None,
+            opened_tasks=[self._task_view(player, task) for task in self._opened_tasks()],
+            standup=self._standup_view() if self._phase in STANDUPS else None,
+            my_vote=MyVote(target=self._votes[player]) if player in self._votes else None,
+            result=self._result_view(self._result) if self._result else None,
         )
+
+    # Telling players things
+
+    def _present(self) -> list[str]:
+        """Everyone still in the match, including voted-out players, who can watch."""
+        return [p for p, person in self._players.items() if person.out != "removed"]
+
+    def _tell_everyone(self, message: MatchMessage, but: str | None = None) -> None:
+        for player in self._present():
+            if player != but:
+                self._send(player, message)
+
+    def _announce_phase(self) -> None:
+        self._tell_everyone(PhaseChanged(phase=self._phase, ends_at=self._ends_at))
+
+    def _announce_status(self, player: str) -> None:
+        self._tell_everyone(PlayerStatusChanged(player_id=player, status=self.status(player)))
+
+    def _announce_opened(self, task: _PlayerTask) -> None:
+        for player in self._present():
+            self._send(player, TaskOpened(task=self._task_view(player, task)))
 
     # Phases
 
@@ -147,27 +278,33 @@ class Match:
     def _enter(self, phase: MatchPhase, lasts: float | None) -> None:
         self._phase = phase
         self._ends_at = None if lasts is None else self._clock() + lasts
+        self._votes.clear()
         self._announce_phase()
+        if phase in STANDUPS:
+            self._tell_everyone(StandupData(standup=self._standup_view()))
 
-    def _announce_phase(self) -> None:
-        for player in self._players:
-            self._send(player, PhaseChanged(phase=self._phase, ends_at=self._ends_at))
-
-    def _start_round_1(self, content: MatchContent) -> None:
+    def _create_tasks(self, content: MatchContent) -> None:
         for player, name in zip(self._players, content.played, strict=True):
             task = content.task(name)
-            self._tasks[player] = _PlayerTask(task, SharedCode(task.starter_code, self._config.web))
-        self._enter("round_1", self._settings.round_1)
-        for player in self._players:
-            self._send(player, YourTask(task=self._task_view(player)))
+            code = SharedCode(task.starter_code, self._config.web)
+            self._tasks[player] = _PlayerTask(task, code, self.status(player) == "removed")
+
+    def _start_coding(self, phase: MatchPhase, lasts: float) -> None:
+        """Start a round or repair, and give everyone its tasks."""
+        self._enter(phase, lasts)
+        for player in self._present():
+            if not self._tasks[player].is_open:
+                self._send(player, YourTask(task=self._task_view(player, self._tasks[player])))
+        for task in self._opened_tasks():
+            self._announce_opened(task)
 
     def _score_round(self) -> None:
         """Editing is already locked, because time is up. Move on once every score is in."""
         if self._scoring is None:
-            runs = {}
-            for player, task in self._tasks.items():
-                task.running = None  # Nobody needs the result any more
-                runs[player] = self._test(task, task.content.tests)
+            self._drop_test_runs()
+            runs = {
+                owner: self._test(task, task.content.tests) for owner, task in self._tasks.items()
+            }
             self._scoring = _Scoring(self._clock() + self._config.match.scoring_time, runs)
 
         runs = self._scoring.runs
@@ -175,15 +312,147 @@ class Match:
             if self._clock() < self._scoring.give_up_at:
                 return
             log.error("Scoring took too long, so unfinished runs count as failed")
-        for player, task in self._tasks.items():
-            run = runs[player]
+        for owner, task in self._tasks.items():
+            run = runs[owner]
             task.passed = sum(_passes(run.result(), task.content.tests)) if run.done() else 0
             run.cancel()
         self._scoring = None
-        # Ticket 05 adds this standup's timer and everything after it
-        self._enter("standup_1", None)
-        for player in self._players:
-            self._send(player, StandupData(standup=self._standup_view()))
+        if self._too_few_left:
+            self._enter("early_final_vote", self._settings.final_standup)
+        elif self._phase == "round_1":
+            self._enter("standup_1", self._settings.standup_1)
+        elif self._phase == "round_2":
+            self._enter("standup_2", self._settings.standup_2)
+        else:
+            self._enter("final_standup", self._settings.final_standup)
+
+    def _finish_vote(self) -> None:
+        out = _most_voted(self._votes.values())
+        self._tell_everyone(VoteResult(out=out))
+        if out:
+            self._players[out].out = "voted_out"
+            self._announce_status(out)
+            if out in self._tasks:
+                self._tasks[out].is_open = True  # Announced when the next phase starts
+
+        if self._phase == "early_final_vote":
+            self._finish("civilians" if out == self._imposter else "imposter", "early_vote")
+        elif self._phase == "standup_2":
+            self._start_coding("round_3", self._settings.round_3)
+        elif self._opened_tasks():
+            self._start_coding("repair", self._settings.repair)
+        else:
+            self._start_system_tests()
+
+    def _start_system_tests(self) -> None:
+        self._drop_test_runs()
+        task_of = {task.content.name: task for task in self._tasks.values()}
+        tests = SystemTests(
+            self._creating.result(),
+            lambda name, inputs: self._sandbox.run(task_of[name].code.text, name, inputs),
+        )
+        self._deciding = _Deciding(self._clock() + self._config.match.system_tests_time, tests)
+        self._enter("system_tests", None)
+
+    def _finish_system_tests(self, deciding: _Deciding) -> None:
+        if not deciding.tests.move_on():
+            if self._clock() < deciding.give_up_at:
+                return
+            log.error("The system tests took too long, so unfinished orders count as failed")
+            deciding.tests.stop()
+        self._deciding = None
+        orders = deciding.tests.passed
+        won = sum(orders) >= self._config.match.orders_to_win
+        self._finish("civilians" if won else "imposter", "system_tests", orders)
+
+    def _finish(self, winner: Winner, reason: Reason, orders: list[bool] | None = None) -> None:
+        self._creating.cancel()
+        self._drop_test_runs()
+        if self._scoring:
+            for run in self._scoring.runs.values():
+                run.cancel()
+            self._scoring = None
+        self._result = _Result(winner, reason, orders)
+        self._enter("results", None)
+        self._tell_everyone(GameOver(result=self._result_view(self._result)))
+
+    # People leaving
+
+    def _remove_missing_players(self) -> None:
+        """Remove anyone gone for too long, in the order they left.
+
+        Nobody is removed after the final vote, so they can come back for repair and the results.
+        """
+        latest = self._clock() - self._config.match.reconnect_time
+        missing = [
+            (person.disconnected_at, player)
+            for player, person in self._players.items()
+            if person.disconnected_at is not None and person.disconnected_at <= latest
+        ]
+        for _, player in sorted(missing):
+            if not self._players[player].out and self._phase not in AFTER_FINAL_VOTE:
+                self._remove(player)
+
+    def _remove(self, player: str) -> None:
+        self._players[player].out = "removed"
+        self._players[player].testing = None
+        self._votes = {v: t for v, t in self._votes.items() if player not in (v, t)}
+        self._announce_status(player)
+        if task := self._tasks.get(player):
+            task.is_open = True
+            self._announce_opened(task)
+
+        rules, active = self._config.match, self._active()
+        if player == self._imposter:
+            self._finish("civilians", "imposter_left")
+        elif len(active) <= rules.too_few_players:
+            self._finish("imposter", "too_few_players")
+        elif len(active) == rules.early_vote_players and self._phase in UNFINISHED:
+            self._cut_short()
+
+    def _cut_short(self) -> None:
+        """Go to an early final vote. Round 1 ends now, and its code is scored first."""
+        if self._phase != "round_1":
+            self._creating.cancel()
+            self._enter("early_final_vote", self._settings.final_standup)
+            return
+        self._too_few_left = True
+        if not self._time_is_up():
+            self._ends_at = self._clock()
+            self._announce_phase()
+
+    # What players do
+
+    def _edit(self, player: str, edit: TaskEdit) -> None:
+        task = self._editable_task(player, edit.task)
+        task.code.edit(edit.update)
+        self._send(player, CodeSaved(task=task.content.name, state=task.code.state))
+        if task.is_open:
+            update = b64encode(edit.update).decode()
+            self._tell_everyone(TaskEdited(task=task.content.name, update=update), but=player)
+
+    def _move_cursor(self, player: str, cursor: Cursor) -> None:
+        if not self._editable_task(player, cursor.task).is_open:
+            raise GameError(ErrorCode.NOT_NOW, "Only opened tasks show cursors.")
+        furthest = self._config.web.code_size
+        moved = CursorMoved(
+            task=cursor.task,
+            player_id=player,
+            anchor=min(cursor.anchor, furthest),
+            head=min(cursor.head, furthest),
+        )
+        self._tell_everyone(moved, but=player)
+
+    def _vote(self, player: str, target: str | None) -> None:
+        if self._phase not in VOTES or self._time_is_up():
+            raise GameError(ErrorCode.NOT_NOW, "There's no vote right now.")
+        if player not in self._active():
+            raise GameError(ErrorCode.NOT_NOW, "You're out, so you can't vote.")
+        if target == player:
+            raise GameError(ErrorCode.BAD_INPUT, "You can't vote for yourself.")
+        if target is not None and target not in self._active():
+            raise GameError(ErrorCode.BAD_INPUT, "You can't vote for that player.")
+        self._votes[player] = target
 
     # Running code
 
@@ -191,71 +460,121 @@ class Match:
         """Only the inputs are sent, never the answers."""
         return self._sandbox.run(task.code.text, task.content.name, [t.inputs for t in tests])
 
-    def _run_visible_tests(self, task: _PlayerTask) -> None:
-        now = self._clock()
-        if task.running or now < task.last_run + self._config.web.run_tests_cooldown:
+    def _run_visible_tests(self, player: str, task: _PlayerTask) -> None:
+        now, person = self._clock(), self._players[player]
+        if person.testing or now < person.last_run + self._config.web.run_tests_cooldown:
             raise GameError(ErrorCode.TOO_FAST, "Wait a moment before running the tests again.")
-        task.last_run = now
-        task.running = self._test(task, task.content.visible_tests(1))
+        person.last_run = now
+        tests = task.content.visible_tests(ROUND[self._phase])
+        person.testing = _TestRun(task, tests, self._test(task, tests))
 
     def _pass_on_test_results(self) -> None:
-        for player, task in self._tasks.items():
-            if task.running is None or not task.running.done():
+        for player, person in self._players.items():
+            testing = person.testing
+            if testing is None or not testing.run.done():
                 continue
-            run, task.running = task.running.result(), None
-            passes = _passes(run, task.content.visible_tests(1))
+            person.testing = None
+            run = testing.run.result()
             results = [
                 TestOutcome(
                     passed=passed,
                     returned=None if result.error else repr(result.value)[:LONGEST_SHOWN],
                     error=result.error,
                 )
-                for passed, result in zip(passes, run.results, strict=True)
+                for passed, result in zip(_passes(run, testing.tests), run.results, strict=True)
             ]
-            self._send(
-                player, TestResult(task=task.content.name, results=results, printed=run.printed)
-            )
+            name = testing.task.content.name
+            self._send(player, TestResult(task=name, results=results, printed=run.printed))
+
+    def _drop_test_runs(self) -> None:
+        """The phase is over, so nobody needs the results any more."""
+        for person in self._players.values():
+            person.testing = None
 
     # Who can see and do what
 
     def _role(self, player: str) -> Role:
         return "imposter" if player == self._imposter else "civilian"
 
-    def _editable_task(self, player: str, name: str) -> _PlayerTask:
-        if self._phase != "round_1" or self._time_is_up():
-            raise GameError(ErrorCode.NOT_NOW, "Code can't be changed or tested right now.")
-        task = self._tasks[player]
-        if task.content.name != name:  # Says the same whether or not the task exists
-            raise GameError(ErrorCode.NOT_NOW, "That isn't your task.")
-        return task
+    def _active(self) -> list[str]:
+        return [player for player, person in self._players.items() if not person.out]
 
-    def _task_view(self, player: str) -> TaskView:
-        task = self._tasks[player]
+    def _opened_tasks(self) -> list[_PlayerTask]:
+        return [task for task in self._tasks.values() if task.is_open]
+
+    def _may_edit(self, player: str, task: _PlayerTask) -> bool:
+        if self._time_is_up() or self._players[player].out:
+            return False
+        if self._phase == "repair":
+            return task.is_open
+        return self._phase in ROUNDS and (task.is_open or task is self._tasks[player])
+
+    def _editable_task(self, player: str, name: str) -> _PlayerTask:
+        if self._phase not in (*ROUNDS, "repair") or self._time_is_up():
+            raise GameError(ErrorCode.NOT_NOW, "Code can't be changed or tested right now.")
+        if self._players[player].out:
+            raise GameError(ErrorCode.NOT_NOW, "You're out, so you can only watch.")
+        for task in self._tasks.values():
+            if task.content.name == name and self._may_edit(player, task):
+                return task
+        if self._phase == "repair":
+            raise GameError(ErrorCode.NOT_NOW, "Only opened tasks can be changed now.")
+        # Says the same whether or not the task exists
+        raise GameError(ErrorCode.NOT_NOW, "That isn't your task.")
+
+    def _task_view(self, player: str, task: _PlayerTask) -> TaskView:
+        """Only call this with the player's own task or an opened one."""
         return TaskView(
             name=task.content.name,
-            requirements=task.content.requirements(1),
+            requirements=task.content.requirements(ROUND[self._phase]),
             starter_code=task.content.starter_code,
             tests=[
                 VisibleTest(call=_call(task.content.name, test.inputs), answer=repr(test.answer))
-                for test in task.content.visible_tests(1)
+                for test in task.content.visible_tests(ROUND[self._phase])
             ],
             code=task.code.document,
-            editable=self._phase == "round_1" and not self._time_is_up(),
+            editable=self._may_edit(player, task),
         )
 
     def _standup_view(self) -> StandupView:
         return StandupView(
             scores=[
                 TaskScore(
-                    player_id=player,
+                    player_id=owner,
                     task=task.content.name,
-                    requirements=task.content.requirements(1),
+                    requirements=task.content.requirements(ROUND[self._phase]),
                     passed=task.passed,
                     total=len(task.content.tests),
+                    code=task.code.text if self._phase in CODE_SHOWN else None,
                 )
-                for player, task in self._tasks.items()
+                for owner, task in self._tasks.items()
             ]
         )
+
+    def _result_view(self, result: _Result) -> ResultView:
+        return ResultView(
+            winner=result.winner,
+            reason=result.reason,
+            imposter=self._imposter,
+            orders=result.orders,
+            orders_to_win=self._config.match.orders_to_win,
+            tasks=[
+                FinishedTask(
+                    player_id=owner,
+                    task=task.content.name,
+                    requirements=task.content.requirements(3),
+                )
+                for owner, task in self._tasks.items()
+            ],
+        )
+
+
+def _most_voted(votes: Iterable[str | None]) -> str | None:
+    """Who is out. Nobody if there's a tie, skips win or nobody voted."""
+    ranked = Counter(votes).most_common(2)
+    if not ranked or (len(ranked) == 2 and ranked[0][1] == ranked[1][1]):
+        return None
+    return ranked[0][0]
 
 
 def _passes(run: Run, tests: Sequence[Test]) -> list[bool]:

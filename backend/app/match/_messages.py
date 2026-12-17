@@ -3,12 +3,27 @@
 from dataclasses import dataclass
 from typing import Literal
 
-from pydantic import Base64Bytes, BaseModel, ConfigDict
+from pydantic import Base64Bytes, BaseModel, ConfigDict, NonNegativeInt
 
 from app.packs import CompanyName
 
-MatchPhase = Literal["briefing", "round_1", "standup_1"]
+MatchPhase = Literal[
+    "briefing",
+    "round_1",
+    "standup_1",
+    "round_2",
+    "standup_2",
+    "round_3",
+    "final_standup",
+    "repair",
+    "system_tests",
+    "early_final_vote",
+    "results",
+]
 Role = Literal["civilian", "imposter"]
+PlayerStatus = Literal["connected", "reconnecting", "removed", "voted_out"]
+Winner = Literal["civilians", "imposter"]
+Reason = Literal["system_tests", "early_vote", "imposter_left", "too_few_players"]
 
 
 @dataclass(frozen=True)
@@ -37,13 +52,32 @@ class TaskEdit(BaseModel):
 
 
 class RunTests(BaseModel):
-    """Run your code against the 2 visible tests."""
+    """Run a task you may edit against its 2 visible tests."""
 
     type: Literal["run_tests"]
     task: str
 
 
-Action = TaskEdit | RunTests
+class Cursor(BaseModel):
+    """Where your cursor is in an opened task, counted in characters as JavaScript does.
+
+    The selection runs from `anchor` to `head`. They're the same if nothing is selected.
+    """
+
+    type: Literal["cursor"]
+    task: str
+    anchor: NonNegativeInt
+    head: NonNegativeInt
+
+
+class Vote(BaseModel):
+    """Vote a player out, or skip with null. Replaces your earlier vote."""
+
+    type: Literal["vote"]
+    target: str | None
+
+
+Action = TaskEdit | RunTests | Cursor | Vote
 
 
 # Sent to players
@@ -63,7 +97,7 @@ class VisibleTest(_Sent):
 
 
 class TaskView(_Sent):
-    """Your task. `code` is the whole Yjs document in base64, with its text under "code"."""
+    """A task you can see. `code` is its whole Yjs document in base64, with its text in "code"."""
 
     name: str
     requirements: list[str]
@@ -89,10 +123,34 @@ class TaskScore(_Sent):
     requirements: list[str]
     passed: int
     total: int
+    code: str | None  # Plain text. None until standup 2
 
 
 class StandupView(_Sent):
-    scores: list[TaskScore]
+    scores: list[TaskScore]  # Empty if the match never reached round 1
+
+
+class MyVote(_Sent):
+    """Your own vote. `target` is null if you skipped."""
+
+    target: str | None
+
+
+class FinishedTask(_Sent):
+    """A task with both of its twists, shown once the match is over."""
+
+    player_id: str
+    task: str
+    requirements: list[str]
+
+
+class ResultView(_Sent):
+    winner: Winner
+    reason: Reason
+    imposter: str
+    orders: list[bool] | None  # Which system tests passed. None if they never ran
+    orders_to_win: int
+    tasks: list[FinishedTask]  # Empty if the match never reached round 1
 
 
 class MatchView(_Sent):
@@ -102,11 +160,16 @@ class MatchView(_Sent):
     ends_at: float | None  # Unix seconds. None if the phase has no timer
     company: CompanyName
     role: Role
-    task: TaskView | None  # None until round 1
-    standup: StandupView | None  # None outside standups
+    task: TaskView | None  # None until round 1, and once your task has been opened
+    opened_tasks: list[TaskView]
+    standup: StandupView | None  # None outside standups and the early final vote
+    my_vote: MyVote | None  # None if you haven't voted in this standup
+    result: ResultView | None  # None until the results
 
 
 class PhaseChanged(_Sent):
+    """Also sent with the same phase if its end moves."""
+
     type: Literal["phase_changed"] = "phase_changed"
     phase: MatchPhase
     ends_at: float | None  # Unix seconds
@@ -118,10 +181,41 @@ class YourRole(_Sent):
 
 
 class YourTask(_Sent):
-    """Sent when a round starts."""
+    """Your private task. Sent when a round or repair starts."""
 
     type: Literal["your_task"] = "your_task"
     task: TaskView
+
+
+class TaskOpened(_Sent):
+    """Sent when a task opens, and again for each opened task when a round or repair starts."""
+
+    type: Literal["task_opened"] = "task_opened"
+    task: TaskView
+
+
+class TaskEdited(_Sent):
+    """Someone else's edit to an opened task, as a Yjs update in base64."""
+
+    type: Literal["task_edit"] = "task_edit"
+    task: str
+    update: str
+
+
+class CursorMoved(_Sent):
+    """Someone else's only cursor. See `Cursor`."""
+
+    type: Literal["cursor"] = "cursor"
+    task: str
+    player_id: str
+    anchor: int
+    head: int
+
+
+class PlayerStatusChanged(_Sent):
+    type: Literal["player_status"] = "player_status"
+    player_id: str
+    status: PlayerStatus
 
 
 class CodeSaved(_Sent):
@@ -149,4 +243,29 @@ class StandupData(_Sent):
     standup: StandupView
 
 
-MatchMessage = PhaseChanged | YourRole | YourTask | CodeSaved | TestResult | StandupData
+class VoteResult(_Sent):
+    """Who is out, or null for nobody. Never says whether they were the imposter."""
+
+    type: Literal["vote_result"] = "vote_result"
+    out: str | None
+
+
+class GameOver(_Sent):
+    type: Literal["game_over"] = "game_over"
+    result: ResultView
+
+
+MatchMessage = (
+    PhaseChanged
+    | PlayerStatusChanged
+    | YourRole
+    | YourTask
+    | TaskOpened
+    | TaskEdited
+    | CursorMoved
+    | CodeSaved
+    | TestResult
+    | StandupData
+    | VoteResult
+    | GameOver
+)
