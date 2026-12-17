@@ -26,17 +26,17 @@ Player code runs only in the locked-down sandbox. The whole match, including twi
 
 ## Acceptance criteria
 
-- [ ] Scripted players can finish round 1 and receive correct scores
-- [ ] The doc 02 example order gives $208, and all trivial tests pass
-- [ ] 1,000 seeded matches with 4, 5 and 6 players pass all 5 checks, with each twist mattering in 3 or 4 of the 20 orders. The slowest time is recorded
-- [ ] **Refreshing keeps all code**, including edits sent just before the refresh
-- [ ] Edits after the round ends are refused
-- [ ] Endless loops, huge memory, many processes, huge output, network and file access are all stopped
-- [ ] An endless loop on one input keeps the results of earlier inputs
-- [ ] Correct answers are never sent to the sandbox, and printed output can't be mistaken for an answer
-- [ ] `40.0` counts as `40`
-- [ ] Slow or failed runs count as failed, and the match still moves on
-- [ ] Other players never receive your role, private code or hidden tests
+- [x] Scripted players can finish round 1 and receive correct scores
+- [x] The doc 02 example order gives $208, and all trivial tests pass
+- [x] 1,000 seeded matches with 4, 5 and 6 players pass all 5 checks, with each twist mattering in 3 or 4 of the 20 orders. The slowest time is recorded
+- [x] **Refreshing keeps all code**, including edits sent just before the refresh
+- [x] Edits after the round ends are refused
+- [x] Endless loops, huge memory, many processes, huge output, network and file access are all stopped
+- [x] An endless loop on one input keeps the results of earlier inputs
+- [x] Correct answers are never sent to the sandbox, and printed output can't be mistaken for an answer
+- [x] `40.0` counts as `40`
+- [x] Slow or failed runs count as failed, and the match still moves on
+- [x] Other players never receive your role, private code or hidden tests
 
 ## Not in this ticket
 

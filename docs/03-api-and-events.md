@@ -61,6 +61,8 @@ All errors look like this:
 | `TOO_FAST` | 429 | Cooldown or rate limit |
 | `BAD_INPUT` | 422 | Missing or invalid data |
 | `WRONG_SITE` | 403 | The request came from another website |
+| `NOT_NOW` | WebSocket only | Not allowed in this phase, or not your task |
+| `CODE_TOO_LONG` | WebSocket only | The edit would make the code too long. It wasn't saved |
 
 ## WebSocket: `/ws`
 
@@ -118,6 +120,7 @@ Messages are JSON with a `type`:
 | `your_task` | Requirements so far, starter code, 2 visible tests |
 | `twist_peek` | The imposter's own next twist |
 | `target_code` | The chosen victim's current code, for the imposter |
+| `code_saved` | `task`, and which edits the server now has. Sent after every accepted edit |
 | `test_result` | Visible test results and any printed output or error |
 | `imwong_answer` | Message and code |
 | `task_edit` | An edit to your own private task that you didn't make, such as a secret edit |
@@ -132,12 +135,19 @@ The victim's browser does receive the secret edit. The screen must not show an a
 ### Autosave
 
 - Every edit is sent to the server within about half a second, and the server keeps the latest code for the whole match.
+- After each edit the server replies `code_saved`, with the Yjs state vector of its copy. If the browser has anything beyond that, an edit went missing, so it sends the difference. This also decides between "Saving" and "Saved".
+- A refused edit changes nothing on the server. The browser can send the difference again once the code is allowed, such as after making it shorter.
+- If edits from before a refresh arrive after the new page has connected, the server sends that page another `state_sync`. The browser should merge it in, not replace its copy.
 - The browser also keeps its own copy, in case the tab closes before the last edit is sent.
 - After a refresh, `state_sync` sends the server's copy, and any unsent edits from the **same round** are merged in.
 - If the round has already ended, the browser throws its copy away and uses the server's. Nobody can add code after time is up.
 - The browser deletes its copy when the match ends, or when the player is voted out or removed.
 
+The Yjs document keeps its text under the name `code`. Updates and state vectors are sent as base64.
+
 ## Phases
+
+When a round's time is up, editing locks at once but the phase doesn't change until every score is in. That usually takes about a second, and never more than 30. Anything unfinished by then counts as failed.
 
 `lobby` → `briefing` → `round_1` → `standup_1` → `round_2` → `standup_2` → `round_3` → `final_standup` → `repair` → `system_tests` → `results`
 

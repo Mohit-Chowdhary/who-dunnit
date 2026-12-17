@@ -1,1 +1,1 @@
-"""The separate service that runs player code. It never imports the game server."""
+"""The separate service that runs player code. It must never import the game server."""

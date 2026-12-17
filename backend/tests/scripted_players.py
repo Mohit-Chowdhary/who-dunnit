@@ -5,6 +5,7 @@ its own cookie, calls endpoints and holds one WebSocket. Everything it's sent is
 `heard`, so tests can check what was and wasn't revealed.
 """
 
+import base64
 import contextlib
 import json
 import threading
@@ -16,7 +17,9 @@ from typing import Any
 import httpx2
 import uvicorn
 from app.config import Config
+from app.sandbox import Sandbox
 from app.web import create_app, server_options
+from pycrdt import Doc, Text
 from websockets.exceptions import ConnectionClosed
 from websockets.sync.client import ClientConnection, connect
 from websockets.typing import Origin
@@ -39,12 +42,19 @@ class FakeClock:
 
 @contextlib.contextmanager
 def running_server(
-    config: Config | None = None, clock: Callable[[], float] = time.time
+    config: Config | None = None,
+    clock: Callable[[], float] = time.time,
+    sandbox: Sandbox | None = None,
 ) -> Iterator[str]:
     """Run the real server and give back its address, such as 127.0.0.1:51234."""
     config = config or Config()
     server = uvicorn.Server(
-        uvicorn.Config(create_app(config, clock), port=0, log_config=None, **server_options(config))
+        uvicorn.Config(
+            create_app(config, clock, sandbox=sandbox),
+            port=0,
+            log_config=None,
+            **server_options(config),
+        )
     )
     thread = threading.Thread(target=server.run)
     thread.start()
@@ -72,6 +82,8 @@ class ScriptedPlayer:
         self.set_cookie = ""  # The last Set-Cookie header, for checking its settings
         self.heard: list[str] = []
         self.socket: ClientConnection | None = None
+        self.doc: Doc[Text] = Doc()  # This browser's copy of the code
+        self.task = ""
 
     # Endpoints
 
@@ -116,9 +128,9 @@ class ScriptedPlayer:
         if self.socket:
             self.socket.close()
 
-    def next_message(self) -> Message:
+    def next_message(self, patience: float = PATIENCE) -> Message:
         assert self.socket
-        text = self.socket.recv(timeout=PATIENCE)
+        text = self.socket.recv(timeout=max(patience, 0))
         assert isinstance(text, str)
         self.heard.append(text)
         message: Message = json.loads(text)
@@ -131,6 +143,48 @@ class ScriptedPlayer:
             if message["type"] == "room_updated" and condition(message["room"]):
                 room: Message = message["room"]
                 return room
+
+    def wait_for(self, kind: str, patience: float = PATIENCE) -> Message:
+        """Listen until a message of this type arrives."""
+        deadline = time.monotonic() + patience
+        while (message := self.next_message(deadline - time.monotonic()))["type"] != kind:
+            pass
+        return message
+
+    def send(self, **message: object) -> None:
+        assert self.socket
+        self.socket.send(json.dumps(message))
+
+    # Coding, as ticket 06's editor will do it
+
+    @property
+    def code(self) -> str:
+        return str(self.doc.get("code", type=Text))
+
+    def open_task(self, task: Message) -> None:
+        """Show a task, adding the server's code to whatever this browser already has."""
+        self.task = task["name"]
+        self.doc.apply_update(base64.b64decode(task["code"]))
+
+    def type_code(self, code: str) -> bytes:
+        """Replace the code in this browser only. Returns the edit."""
+        before = self.doc.get_state()
+        text = self.doc.get("code", type=Text)
+        text.clear()
+        text += code
+        return self.doc.get_update(before)
+
+    def send_edit(self, update: bytes) -> None:
+        self.send(type="task_edit", task=self.task, update=base64.b64encode(update).decode())
+
+    def save_code(self, code: str) -> None:
+        """Type code and wait until the server has it."""
+        self.send_edit(self.type_code(code))
+        assert base64.b64decode(self.wait_for("code_saved")["state"]) == self.doc.get_state()
+
+    def run_tests(self) -> Message:
+        self.send(type="run_tests", task=self.task)
+        return self.wait_for("test_result", patience=30)
 
     def wait_for_close(self) -> int:
         """Listen until the server closes the connection. Returns the reason's code."""

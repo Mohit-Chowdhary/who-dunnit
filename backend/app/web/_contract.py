@@ -4,7 +4,7 @@ from pydantic import TypeAdapter
 
 from app.web._app import create_app
 from app.web._connections import CloseCode
-from app.web._messages import ServerMessage
+from app.web._messages import PlayerMessage, ServerMessage
 
 
 def build_contract() -> dict[str, Any]:
@@ -13,15 +13,21 @@ def build_contract() -> dict[str, Any]:
     OpenAPI can't describe WebSockets, so their messages are added as extra schemas.
     """
     contract = create_app().openapi()
-    messages = TypeAdapter[ServerMessage](ServerMessage).json_schema(
-        mode="serialization", ref_template="#/components/schemas/{model}"
+    template = "#/components/schemas/{model}"
+    from_server = TypeAdapter[ServerMessage](ServerMessage).json_schema(
+        mode="serialization", ref_template=template
     )
+    from_player = PlayerMessage.json_schema(mode="validation", ref_template=template)
     schemas = contract["components"]["schemas"]
-    for name, schema in messages.pop("$defs").items():
-        if schemas.setdefault(name, schema) != schema:
-            raise ValueError(f"Endpoints and messages disagree about {name}")
-    schemas["ServerMessage"] = messages | {
+    for messages in (from_server, from_player):
+        for name, schema in messages.pop("$defs").items():
+            if schemas.setdefault(name, schema) != schema:
+                raise ValueError(f"Endpoints and messages disagree about {name}")
+    schemas["ServerMessage"] = from_server | {
         "description": "Everything the server sends over the WebSocket. Check `type`."
+    }
+    schemas["PlayerMessage"] = from_player | {
+        "description": "Everything a player can send over the WebSocket."
     }
     contract["x-websocket"] = {
         "path": "/ws",

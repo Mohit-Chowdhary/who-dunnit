@@ -22,11 +22,15 @@ Strangers can send any Python they like, so it must run away from the game serve
 | Time | 3 seconds per run |
 | Memory | 128 MB |
 | CPU | Half a core |
-| Processes | 64 |
+| Processes | 16 |
 | Printed output | 10 KB |
 | Network | None |
 | Files | Read-only, except a small temporary folder |
 | User | Not root, with no extra permissions |
+
+The time limit starts once the container is ready, so a slow start doesn't use it up.
+
+In testing, a fork bomb with 64 processes and a full memory became too slow for Docker to kill. So the limit is now 16, and the sandbox lifts the memory and CPU limits for the moment before it removes a container.
 
 Use gVisor with Docker if possible, as it adds another layer between player code and the server.
 
@@ -75,7 +79,7 @@ Players -> Cloudflare -> Server 1: Caddy, frontend, FastAPI
 - Deploy when no matches are running, because a restart ends them.
 - Keep secrets in environment variables, not in the repo.
 
-While developing, everything can run on one computer. Don't let strangers play until the sandbox is on its own server.
+While developing, everything can run on one computer, with a built-in secret that only works there. On real servers, set `SANDBOX_SECRET` on both and `SANDBOX_URL` on server 1. Don't let strangers play until the sandbox is on its own server.
 
 ## Logs
 

@@ -4,15 +4,13 @@ Other modules may only import from this file. See README.md.
 """
 
 from app.rooms._rooms import Rooms
-from app.rooms._views import Company, Phase, PlayerStatus, PlayerView, RoomView, Seat, Settings
+from app.rooms._views import Phase, PlayerStatus, PlayerView, RoomView, Seat
 
 __all__ = [
-    "Company",
     "Phase",
     "PlayerStatus",
     "PlayerView",
     "RoomView",
     "Rooms",
     "Seat",
-    "Settings",
 ]

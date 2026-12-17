@@ -11,11 +11,14 @@ from typing import Any
 from fastapi import FastAPI, Request, Response, WebSocket
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import ValidationError
 from starlette.requests import HTTPConnection
 
 from app.config import Config
 from app.errors import ErrorCode, GameError
-from app.rooms import Rooms, Seat, Settings
+from app.match import MatchMessage, Settings
+from app.rooms import Rooms, Seat
+from app.sandbox import Sandbox
 from app.web._connections import CloseCode, Connection
 from app.web._limits import RateLimit
 from app.web._messages import (
@@ -25,6 +28,7 @@ from app.web._messages import (
     ErrorResponse,
     JoinRequest,
     MeResponse,
+    PlayerMessage,
     RoomUpdated,
     StateSync,
     Success,
@@ -54,11 +58,18 @@ def create_app(
     config: Config | None = None,
     clock: Callable[[], float] = time.time,
     rng: random.Random | None = None,
+    sandbox: Sandbox | None = None,
 ) -> FastAPI:
     """Build the server. Tests pass in their own clock and randomness."""
     config = config or Config()
-    rooms = Rooms(config, clock, rng or secrets.SystemRandom())
+    sandbox = sandbox or Sandbox(config.sandbox)
     connections: dict[str, Connection] = {}  # Token to connection
+
+    def tell(token: str, message: MatchMessage) -> None:
+        if connection := connections.get(token):  # Otherwise they catch up when they reconnect
+            connection.send(message)
+
+    rooms = Rooms(config, clock, rng or secrets.SystemRandom(), sandbox, tell)
     join_cooldown = RateLimit(1, config.web.join_cooldown, clock)
     wrong_codes = RateLimit(config.web.wrong_codes_per_minute, 60, clock)
 
@@ -72,22 +83,43 @@ def create_app(
             elif seat.room.room_id == room_id:
                 connection.send(RoomUpdated(room=seat.room))
 
-    async def tidy_forever() -> None:
+    def sync(token: str) -> StateSync:
+        """Everything this player may see."""
+        match = rooms.match_view(token)  # First, because it can change the phase
+        seat = rooms.connect(token)
+        return StateSync(
+            server_time=clock(),
+            player_id=seat.player_id,
+            room=seat.room,
+            timer_ranges=config.timer_ranges,
+            min_players=config.rooms.min_players,
+            match=match,
+        )
+
+    def tidy() -> None:
+        rooms.tidy()
+        publish()
+        join_cooldown.forget_old()
+        wrong_codes.forget_old()
+
+    async def repeat(job: Callable[[], None], every: float) -> None:
         while True:
-            await asyncio.sleep(config.web.tidy_every)
+            await asyncio.sleep(every)
             try:
-                rooms.tidy()
-                publish()
-                join_cooldown.forget_old()
-                wrong_codes.forget_old()
+                job()
             except Exception:
-                log.exception("Tidying failed")
+                log.exception("A repeating job failed")
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        tidying = asyncio.create_task(tidy_forever())
+        jobs = [
+            asyncio.create_task(repeat(rooms.move_time_forward, config.web.tick_every)),
+            asyncio.create_task(repeat(tidy, config.web.tidy_every)),
+        ]
         yield
-        tidying.cancel()
+        for job in jobs:
+            job.cancel()
+        sandbox.close()
 
     app = FastAPI(title="Who Dunnit", lifespan=lifespan)
 
@@ -171,14 +203,22 @@ def create_app(
         token = _token(socket)
         connection = Connection(socket, config.web.websocket_outbox)
 
-        def on_message(_: str | None) -> None:
-            # The lobby only uses endpoints. Ticket 04 adds the first messages.
-            connection.send(
-                ErrorMessage(error=ErrorCode.BAD_INPUT, message="Unknown message type.")
-            )
+        def on_message(text: str | None) -> None:
+            try:
+                rooms.act(token, PlayerMessage.validate_json(text or ""))
+            except ValidationError:
+                connection.send(
+                    ErrorMessage(error=ErrorCode.BAD_INPUT, message="That message isn't valid.")
+                )
+            except GameError as error:
+                connection.send(ErrorMessage(error=error.code, message=error.message))
+            else:
+                # The last edits from before a refresh can arrive after the new page has connected
+                if (current := connections.get(token)) and current is not connection:
+                    current.send(sync(token))
 
         try:
-            seat = rooms.connect(token)
+            welcome = sync(token)
         except GameError as error:
             connection.send(ErrorMessage(error=error.code, message=error.message))
             connection.close(CloseCode.NOT_IN_ROOM)
@@ -186,25 +226,17 @@ def create_app(
             return
 
         if old := connections.pop(token, None):
-            old.close(CloseCode.REPLACED)
-        connection.send(
-            StateSync(
-                server_time=clock(),
-                player_id=seat.player_id,
-                room=seat.room,
-                timer_ranges=config.timer_ranges,
-                min_players=config.rooms.min_players,
-            )
-        )
+            old.close_after(CloseCode.REPLACED, config.web.old_tab_grace)
+        connection.send(welcome)
         connections[token] = connection
-        publish(seat.room.room_id)
+        publish(welcome.room.room_id)
         try:
             await connection.run(on_message)
         finally:
             if connections.get(token) is connection:
                 del connections[token]
                 rooms.disconnect(token)
-                publish(seat.room.room_id)
+                publish(welcome.room.room_id)
 
     return app
 

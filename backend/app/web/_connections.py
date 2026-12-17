@@ -43,6 +43,10 @@ class Connection:
             self._closing = True
             self._outbox.put_nowait(code)
 
+    def close_after(self, code: CloseCode, seconds: float) -> None:
+        """Close soon, but still listen until then."""
+        asyncio.get_running_loop().call_later(seconds, self.close, code)
+
     async def run(self, on_message: Callable[[str | None], None]) -> None:
         """Pass on messages until either side closes. Binary messages arrive as None."""
         jobs = [asyncio.create_task(self._write()), asyncio.create_task(self._read(on_message))]

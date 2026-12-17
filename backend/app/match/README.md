@@ -4,12 +4,17 @@ One match, from briefing to results.
 
 ## Interface
 
-- Handle one player's action
-- Move time forward
-- Get what one player is allowed to see
+`Match` has these methods:
+
+- `handle(player, action)`: do something a player asked for. A refused action raises `GameError`
+- `move_time_forward()`: change phase when it's time, and pass on finished test runs. Call it often
+- `view(player)`: everything one player is allowed to see
+- `phase`
+
+It also sends messages through the `send` function it's given. Nothing in it waits.
 
 ## What it hides
 
 Phases, votes, twists, shared code, disconnects and scoring. It is the only module that decides who can see what.
 
-Built in ticket 04, 05 and 07.
+Ticket 04 built it up to the start of standup 1. Tickets 05 and 07 add the rest.

@@ -4,7 +4,8 @@ Runs player code safely.
 
 ## Interface
 
-- Run this code with these inputs and return its outputs
+- `Sandbox.run(code, function, inputs)`: returns a future with one result per input, and anything printed. If the sandbox is slow or broken, every input gets an error instead, so the match can carry on
+- `Sandbox.close()`
 
 ## What it hides
 

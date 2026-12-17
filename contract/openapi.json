@@ -469,7 +469,9 @@
           "BAD_PLAYER_COUNT",
           "TOO_FAST",
           "BAD_INPUT",
-          "WRONG_SITE"
+          "WRONG_SITE",
+          "NOT_NOW",
+          "CODE_TOO_LONG"
         ],
         "title": "ErrorCode"
       },
@@ -563,10 +565,19 @@
             "title": "Room Id"
           },
           "phase": {
-            "type": "string",
-            "enum": [
-              "lobby",
-              "briefing"
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "lobby"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "briefing",
+                  "round_1",
+                  "standup_1"
+                ]
+              }
             ],
             "title": "Phase"
           },
@@ -696,6 +707,32 @@
         ],
         "title": "Success"
       },
+      "CodeSaved": {
+        "description": "The server has your edit. `state` is its Yjs state vector in base64.\n\nIf your copy has anything beyond `state`, an edit went missing, so send it again.",
+        "properties": {
+          "type": {
+            "const": "code_saved",
+            "default": "code_saved",
+            "title": "Type",
+            "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "task",
+          "state"
+        ],
+        "title": "CodeSaved",
+        "type": "object"
+      },
       "ErrorMessage": {
         "description": "Something you sent was refused.",
         "properties": {
@@ -719,6 +756,115 @@
           "message"
         ],
         "title": "ErrorMessage",
+        "type": "object"
+      },
+      "MatchView": {
+        "description": "Everything one player may know about the match right now.",
+        "properties": {
+          "phase": {
+            "enum": [
+              "briefing",
+              "round_1",
+              "standup_1"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "company": {
+            "enum": [
+              "geronimos",
+              "mvideo",
+              "blaute"
+            ],
+            "title": "Company",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "civilian",
+              "imposter"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "standup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StandupView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "phase",
+          "ends_at",
+          "company",
+          "role",
+          "task",
+          "standup"
+        ],
+        "title": "MatchView",
+        "type": "object"
+      },
+      "PhaseChanged": {
+        "properties": {
+          "type": {
+            "const": "phase_changed",
+            "default": "phase_changed",
+            "title": "Type",
+            "type": "string"
+          },
+          "phase": {
+            "enum": [
+              "briefing",
+              "round_1",
+              "standup_1"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          }
+        },
+        "required": [
+          "type",
+          "phase",
+          "ends_at"
+        ],
+        "title": "PhaseChanged",
         "type": "object"
       },
       "Range": {
@@ -759,6 +905,41 @@
         "title": "RoomUpdated",
         "type": "object"
       },
+      "StandupData": {
+        "properties": {
+          "type": {
+            "const": "standup_data",
+            "default": "standup_data",
+            "title": "Type",
+            "type": "string"
+          },
+          "standup": {
+            "$ref": "#/components/schemas/StandupView"
+          }
+        },
+        "required": [
+          "type",
+          "standup"
+        ],
+        "title": "StandupData",
+        "type": "object"
+      },
+      "StandupView": {
+        "properties": {
+          "scores": {
+            "items": {
+              "$ref": "#/components/schemas/TaskScore"
+            },
+            "title": "Scores",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scores"
+        ],
+        "title": "StandupView",
+        "type": "object"
+      },
       "StateSync": {
         "description": "Everything you may see. Sent on every connect.",
         "properties": {
@@ -785,6 +966,16 @@
           "min_players": {
             "title": "Min Players",
             "type": "integer"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -793,9 +984,164 @@
           "player_id",
           "room",
           "timer_ranges",
-          "min_players"
+          "min_players",
+          "match"
         ],
         "title": "StateSync",
+        "type": "object"
+      },
+      "TaskScore": {
+        "description": "How one player's task is going, as everyone sees it at a standup.",
+        "properties": {
+          "player_id": {
+            "title": "Player Id",
+            "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "requirements": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Requirements",
+            "type": "array"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "player_id",
+          "task",
+          "requirements",
+          "passed",
+          "total"
+        ],
+        "title": "TaskScore",
+        "type": "object"
+      },
+      "TaskView": {
+        "description": "Your task. `code` is the whole Yjs document in base64, with its text under \"code\".",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "requirements": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Requirements",
+            "type": "array"
+          },
+          "starter_code": {
+            "title": "Starter Code",
+            "type": "string"
+          },
+          "tests": {
+            "items": {
+              "$ref": "#/components/schemas/VisibleTest"
+            },
+            "title": "Tests",
+            "type": "array"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "requirements",
+          "starter_code",
+          "tests",
+          "code",
+          "editable"
+        ],
+        "title": "TaskView",
+        "type": "object"
+      },
+      "TestOutcome": {
+        "description": "How one visible test went. `returned` is null if the code crashed or was stopped.",
+        "properties": {
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "returned": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "required": [
+          "passed",
+          "returned",
+          "error"
+        ],
+        "title": "TestOutcome",
+        "type": "object"
+      },
+      "TestResult": {
+        "description": "What happened when you ran the visible tests, in the same order as they're shown.",
+        "properties": {
+          "type": {
+            "const": "test_result",
+            "default": "test_result",
+            "title": "Type",
+            "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/TestOutcome"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "printed": {
+            "title": "Printed",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "task",
+          "results",
+          "printed"
+        ],
+        "title": "TestResult",
         "type": "object"
       },
       "TimerRanges": {
@@ -831,6 +1177,115 @@
         "title": "TimerRanges",
         "type": "object"
       },
+      "VisibleTest": {
+        "description": "A test as text, such as `order_cost(11, 2)` and `20`.",
+        "properties": {
+          "call": {
+            "title": "Call",
+            "type": "string"
+          },
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "call",
+          "answer"
+        ],
+        "title": "VisibleTest",
+        "type": "object"
+      },
+      "YourRole": {
+        "properties": {
+          "type": {
+            "const": "your_role",
+            "default": "your_role",
+            "title": "Type",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "civilian",
+              "imposter"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "role"
+        ],
+        "title": "YourRole",
+        "type": "object"
+      },
+      "YourTask": {
+        "description": "Sent when a round starts.",
+        "properties": {
+          "type": {
+            "const": "your_task",
+            "default": "your_task",
+            "title": "Type",
+            "type": "string"
+          },
+          "task": {
+            "$ref": "#/components/schemas/TaskView"
+          }
+        },
+        "required": [
+          "type",
+          "task"
+        ],
+        "title": "YourTask",
+        "type": "object"
+      },
+      "RunTests": {
+        "description": "Run your code against the 2 visible tests.",
+        "properties": {
+          "type": {
+            "const": "run_tests",
+            "title": "Type",
+            "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "task"
+        ],
+        "title": "RunTests",
+        "type": "object"
+      },
+      "TaskEdit": {
+        "description": "An edit to code you may change, as a Yjs update in base64.",
+        "properties": {
+          "type": {
+            "const": "task_edit",
+            "title": "Type",
+            "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "update": {
+            "format": "base64",
+            "title": "Update",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "task",
+          "update"
+        ],
+        "title": "TaskEdit",
+        "type": "object"
+      },
       "ServerMessage": {
         "anyOf": [
           {
@@ -841,9 +1296,45 @@
           },
           {
             "$ref": "#/components/schemas/ErrorMessage"
+          },
+          {
+            "$ref": "#/components/schemas/PhaseChanged"
+          },
+          {
+            "$ref": "#/components/schemas/YourRole"
+          },
+          {
+            "$ref": "#/components/schemas/YourTask"
+          },
+          {
+            "$ref": "#/components/schemas/CodeSaved"
+          },
+          {
+            "$ref": "#/components/schemas/TestResult"
+          },
+          {
+            "$ref": "#/components/schemas/StandupData"
           }
         ],
         "description": "Everything the server sends over the WebSocket. Check `type`."
+      },
+      "PlayerMessage": {
+        "discriminator": {
+          "mapping": {
+            "run_tests": "#/components/schemas/RunTests",
+            "task_edit": "#/components/schemas/TaskEdit"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TaskEdit"
+          },
+          {
+            "$ref": "#/components/schemas/RunTests"
+          }
+        ],
+        "description": "Everything a player can send over the WebSocket."
       }
     }
   },

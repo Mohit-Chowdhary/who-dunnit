@@ -6,7 +6,9 @@ from dataclasses import dataclass, field
 
 from app.config import Config, TimerRanges
 from app.errors import ErrorCode, GameError
-from app.rooms._views import PlayerView, RoomView, Seat, Settings
+from app.match import Action, Match, MatchMessage, MatchView, Settings
+from app.rooms._views import PlayerView, RoomView, Seat
+from app.sandbox import Sandbox
 
 log = logging.getLogger(__name__)
 
@@ -28,7 +30,11 @@ class _Room:
     empty_since: float | None  # None while anyone is connected
     players: list[_Player] = field(default_factory=list)  # In joining order. The first is the host
     seats_given: int = 0
-    started: bool = False
+    match: Match | None = None  # None while in the lobby
+
+    @property
+    def started(self) -> bool:
+        return self.match is not None
 
     def add_player(self, token: str, nickname: str) -> None:
         self.seats_given += 1
@@ -43,7 +49,7 @@ class _Room:
     def view(self) -> RoomView:
         return RoomView(
             room_id=self.room_id,
-            phase="briefing" if self.started else "lobby",
+            phase=self.match.phase if self.match else "lobby",
             host=self.players[0].player_id,
             players=[
                 PlayerView(p.player_id, p.nickname, "connected" if p.connected else "reconnecting")
@@ -61,7 +67,18 @@ class Rooms:
     finishes before the next begins and two people can't take the last seat.
     """
 
-    def __init__(self, config: Config, clock: Callable[[], float], rng: random.Random) -> None:
+    def __init__(
+        self,
+        config: Config,
+        clock: Callable[[], float],
+        rng: random.Random,
+        sandbox: Sandbox,
+        send: Callable[[str, MatchMessage], None],
+    ) -> None:
+        """`send` passes a match's message to the player with this token."""
+        self._config = config
+        self._sandbox = sandbox
+        self._send = send
         self._rules = config.rooms
         self._limits = config.web
         self._ranges = config.timer_ranges
@@ -146,8 +163,38 @@ class Rooms:
                 ErrorCode.BAD_PLAYER_COUNT,
                 f"You need at least {self._rules.min_players} connected players.",
             )
-        room.started = True
+        token_of = {p.player_id: p.token for p in room.players}
+        room.match = Match(
+            self._config,
+            self._clock,
+            self._sandbox,
+            room.settings,
+            list(token_of),
+            self._rng.getrandbits(64),
+            lambda player_id, message: self._send(token_of[player_id], message),
+        )
         return self._seat(token)
+
+    def act(self, token: str, action: Action) -> None:
+        """Do something in the match."""
+        room, player = self._require_seat(token)
+        if room.match is None:
+            raise GameError(ErrorCode.NOT_NOW, "The match hasn't started yet.")
+        room.match.handle(player.player_id, action)
+
+    def match_view(self, token: str) -> MatchView | None:
+        """Everything this player may see of their match, or nothing in the lobby."""
+        room, player = self._require_seat(token)
+        return room.match.view(player.player_id) if room.match else None
+
+    def move_time_forward(self) -> None:
+        """Let every match act on its timers and finished work. Call this often."""
+        for room in self._rooms.values():
+            try:
+                if room.match:
+                    room.match.move_time_forward()
+            except Exception:  # One broken match mustn't stop the others
+                log.exception("A match couldn't move on")
 
     def connect(self, token: str) -> Seat:
         """Their live connection opened."""

@@ -1,11 +1,12 @@
 """The shape of everything sent to and from the browser. The contract file is made from these."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from app.config import TimerRanges
 from app.errors import ErrorCode
+from app.match import Action, MatchMessage, MatchView
 from app.rooms import RoomView, Seat
 
 
@@ -53,6 +54,7 @@ class StateSync(_Sent):
     room: RoomView
     timer_ranges: TimerRanges
     min_players: int
+    match: MatchView | None  # None in the lobby
 
 
 class RoomUpdated(_Sent):
@@ -70,4 +72,5 @@ class ErrorMessage(_Sent):
     message: str
 
 
-ServerMessage = StateSync | RoomUpdated | ErrorMessage
+ServerMessage = StateSync | RoomUpdated | ErrorMessage | MatchMessage
+PlayerMessage = TypeAdapter[Action](Annotated[Action, Field(discriminator="type")])

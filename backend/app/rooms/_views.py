@@ -3,23 +3,10 @@
 from dataclasses import dataclass
 from typing import Literal
 
-Company = Literal["random", "geronimos", "mvideo", "blaute"]
-Phase = Literal["lobby", "briefing"]
+from app.match import MatchPhase, Settings
+
+Phase = Literal["lobby"] | MatchPhase
 PlayerStatus = Literal["connected", "reconnecting"]
-
-
-@dataclass(frozen=True)
-class Settings:
-    """What the host can change. Times are in seconds."""
-
-    round_1: int
-    standup_1: int
-    round_2: int
-    standup_2: int
-    round_3: int
-    final_standup: int
-    repair: int
-    company: Company
 
 
 @dataclass(frozen=True)

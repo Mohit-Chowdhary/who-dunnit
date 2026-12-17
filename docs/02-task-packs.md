@@ -82,6 +82,17 @@ No twist is guaranteed to appear. "Dozen" might mean 13, 9, or just 12.
 - For lists, rules apply to each item. Limits such as "only the first X" always apply last.
 - The round 3 requirement says that both rules can apply at once.
 
+### Exact meanings
+
+Some twists could be read in more than one way, so the game uses these:
+
+- **$Y extra for even item IDs** is added once to the order, not for each pizza.
+- **One item is free** takes the menu price of one pizza off the total, even if another twist changed the price.
+- **A dozen means X** also changes "2 dozen", to twice X.
+- **Number words** are only "one" to "ten", not "dozen".
+- **Digits of X or more** only counts text that is all digits, so not "2 dozen".
+- **A distance shortcut** removes the 3 minutes per km, but not minutes added by other twists.
+
 ### Message style
 
 Twists arrive as annoying messages passed on by the PM:

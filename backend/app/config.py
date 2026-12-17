@@ -69,6 +69,8 @@ class MatchRules:
     orders_to_win: int = 16
     orders_per_twist: Range = Range(3, 4)
     halfway: float = 0.5  # imwong unlocks, and the secret edit closes
+    order_candidates: int = 1500  # Random orders made, to pick the system orders from
+    scoring_time: int = 30  # Then anything unfinished counts as failed
     closer_deadline: float = 0.75  # How much time is left when the PM moves the deadline
     secret_edit_max_length: int = 80
     imwong_correct_chance: float = 0.15
@@ -92,11 +94,14 @@ class WebLimits:
     active_rooms_per_ip: int = 10
     total_rooms: int = 50
     run_tests_cooldown: int = 3
-    nickname_length: int = 16
+    nickname_length: int = 12
     code_size: int = 10 * KB
+    code_history: int = 256 * KB  # The code, plus everything typed and deleted on the way
     websocket_message_size: int = 32 * KB
     websocket_ping_every: int = 30
     websocket_outbox: int = 100  # Unsent messages before a slow connection is dropped
+    old_tab_grace: float = 0.5  # For a replaced tab's last edits to arrive
+    tick_every: float = 0.1  # How often matches check their timers and results
     tidy_every: float = 1  # How often to look for rooms to delete
 
 
@@ -107,8 +112,11 @@ class SandboxLimits:
     time: int = 3
     memory: int = 128 * MB
     cpus: float = 0.5
-    processes: int = 64
+    processes: int = 16  # With 64, a fork bomb gets too slow for Docker to kill
     printed_output: int = 10 * KB
+    startup_time: int = 10  # For the container to start, before the code's own time begins
+    answer_within: int = 20  # Longest the game waits for one run, including its queue
+    requests_at_once: int = 32
 
 
 @dataclass(frozen=True)

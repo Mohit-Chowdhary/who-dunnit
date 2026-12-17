@@ -271,7 +271,8 @@ ERRORS: dict[ErrorCode, tuple[int, Callable[[str, FakeClock], httpx2.Response]]]
 
 
 def test_every_error_code_is_covered() -> None:
-    assert ERRORS.keys() == set(ErrorCode)
+    only_during_matches = {ErrorCode.NOT_NOW, ErrorCode.CODE_TOO_LONG}  # See test_round_1.py
+    assert ERRORS.keys() | only_during_matches == set(ErrorCode)
 
 
 @pytest.mark.parametrize("code", ERRORS)

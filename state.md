@@ -10,10 +10,10 @@
 
 | | |
 |---|---|
-| **Stage** | The home page and lobby work in real browsers. Matches don't exist yet |
+| **Stage** | Players can join, code and test a Geronimos task, and be scored after round 1. There are no screens for it yet |
 | **Coding allowed?** | **Yes.** Approved by the user on 2026-12-17 |
-| **Next ticket** | 04 |
-| **Last updated** | 2026-12-17, session `2026-12-17-design` |
+| **Next ticket** | 05 |
+| **Last updated** | 2026-12-17, session `2026-12-17-code-a-task` |
 
 ## Tickets
 
@@ -22,7 +22,7 @@
 | [01 Scaffolding](docs/tickets/01-scaffolding.md) | Setup | User approval | REVIEW | `2026-12-17-scaffolding` | 18 tests and all checks pass. Only the first commit is left |
 | [02 Lobby](docs/tickets/02-lobby-backend.md) | Backend | 01 | DONE | `2026-12-17-lobby` | 87 tests and all checks pass. Also tried in a real browser |
 | [03 Lobby](docs/tickets/03-lobby-frontend.md) | Frontend | 02, UI references | DONE | `2026-12-17-design` | 48 quick tests and 4 real browser tests pass. The user approved the pages |
-| [04 Code a task](docs/tickets/04-code-a-task-backend.md) | Backend | 02 | TODO | | |
+| [04 Code a task](docs/tickets/04-code-a-task-backend.md) | Backend | 02 | DONE | `2026-12-17-code-a-task` | 190 tests and all checks pass. 3,000 matches checked, slowest created in 6.8 seconds. Scoring 6 players took 0.8 seconds |
 | [05 Finish a match](docs/tickets/05-finish-a-match-backend.md) | Backend | 04 | TODO | | |
 | [06 Play a match](docs/tickets/06-play-a-match-frontend.md) | Frontend | 03, 05 | TODO | | |
 | [07 Sabotage and jokes](docs/tickets/07-sabotage-and-jokes-backend.md) | Backend | 05 | TODO | | |
@@ -107,7 +107,8 @@ Newest first. The docs hold the full rules.
 
 Add bugs here with the task they belong to, and remove them once fixed.
 
-- **Backend, any ticket:** the server still allows 16-character nicknames. Change `nickname_length` in `config.py` to 12, and the 17-character test in `test_rooms.py` to 13.
+- **Frontend, ticket 06:** `npm run check` fails because the contract file has new match messages. Run `npm run contract`, then fix any types. The website itself still works.
+- **Ticket 09:** until then, mvideo, blaute and random all play as Geronimos. `match.company` still gives the name that was picked.
 
 ## Commands
 
@@ -120,7 +121,7 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-dev.txt
 ```
 
-Check everything in the backend and sandbox:
+Check everything in the backend and sandbox. Docker must be running:
 
 ```powershell
 .venv\Scripts\python tools/check.py
@@ -142,6 +143,18 @@ Start the server, then open http://localhost:8000/health. Use this instead of `u
 
 ```powershell
 .venv\Scripts\python backend/run.py --reload
+```
+
+Start the sandbox in a second terminal, or every test run fails. Docker must be running:
+
+```powershell
+.venv\Scripts\python -m sandbox.run
+```
+
+Check 1,000 matches for each number of players, which takes a few minutes:
+
+```powershell
+$env:MATCHES=1000; .venv\Scripts\python -m pytest -s -k seeded; $env:MATCHES=$null
 ```
 
 ### Frontend
@@ -182,7 +195,7 @@ Update the message types after the contract file changes:
 npm run contract
 ```
 
-Found on the user's Windows computer on 2026-12-17: Python 3.13.5, Node 22.14.0, Docker 29.8.0, Git 2.47.1. Docker Desktop wasn't running, and ticket 04 needs it.
+Found on the user's Windows computer on 2026-12-17: Python 3.13.5, Node 22.14.0, Docker 29.8.0, Git 2.47.1. Docker Desktop has to be started by hand.
 
 ## Session log
 
@@ -195,6 +208,13 @@ Newest first. Keep each entry to about 5 lines.
 - Left to do:
 - Next agent should know:
 ```
+
+### 2026-12-17-code-a-task
+- Did: ticket 04. `packs` with Geronimos, the sandbox service and its client, `match` up to standup 1, and the nickname limit of 12. Updated docs 02, 03 and 06.
+- Checked: every criterion. 13 deliberate bugs were each caught by a test. Also ran both real servers on a real clock with 6 players, and the 4 browser tests.
+- Left to do: nothing in this ticket. Nothing is committed yet.
+- Next agent should know: `standup_1` has no timer yet, so a match waits there. `match` never waits: it checks finished work in `move_time_forward`. `backend/tests/perfect_code.py` writes perfect code for any round from the rules alone, and `MatchContent.inputs_for` connects functions for the system tests.
+- For ticket 10: Docker containers were tested without gVisor, on Windows only.
 
 ### 2026-12-17-design
 - Did: ticket 03. Design spec and preview, frontend tools, `client` and `ui` modules, home page and lobby. Updated docs 05, 06, 07 and 11.

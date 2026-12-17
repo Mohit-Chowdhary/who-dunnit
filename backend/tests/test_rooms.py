@@ -6,7 +6,9 @@ from dataclasses import replace
 import pytest
 from app.config import Config
 from app.errors import ErrorCode, GameError
-from app.rooms import Rooms, Settings
+from app.match import Settings
+from app.rooms import Rooms
+from app.sandbox import Sandbox
 from tests.scripted_players import FakeClock
 
 IP = "1.2.3.4"
@@ -19,7 +21,8 @@ def clock() -> FakeClock:
 
 @pytest.fixture
 def rooms(clock: FakeClock) -> Rooms:
-    return Rooms(Config(), clock, random.Random(1))
+    config = Config()
+    return Rooms(config, clock, random.Random(1), Sandbox(config.sandbox), lambda *_: None)
 
 
 def started_room(rooms: Rooms) -> list[str]:
@@ -140,7 +143,7 @@ def test_server_has_at_most_50_rooms(rooms: Rooms) -> None:
 # Nicknames and codes
 
 
-@pytest.mark.parametrize("nickname", ["", "   ", "x" * 17, "a\x00b", "a\u200bb", "\u202eAnn"])
+@pytest.mark.parametrize("nickname", ["", "   ", "x" * 13, "a\x00b", "a\u200bb", "\u202eAnn"])
 def test_bad_nicknames_are_refused(rooms: Rooms, nickname: str) -> None:
     with pytest.raises(GameError, match=ErrorCode.BAD_INPUT):
         rooms.create("a", nickname, IP)

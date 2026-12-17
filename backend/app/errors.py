@@ -15,6 +15,8 @@ class ErrorCode(StrEnum):
     TOO_FAST = "TOO_FAST"
     BAD_INPUT = "BAD_INPUT"
     WRONG_SITE = "WRONG_SITE"
+    NOT_NOW = "NOT_NOW"
+    CODE_TOO_LONG = "CODE_TOO_LONG"
 
 
 class GameError(Exception):
