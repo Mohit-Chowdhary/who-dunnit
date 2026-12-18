@@ -7,7 +7,7 @@ import time
 
 import pytest
 from app.match import Match
-from app.packs import MatchContent
+from app.packs import CompanyName, MatchContent
 from pycrdt import Doc, Text
 from tests.conftest import Created
 from tests.fake_sandbox import FakeSandbox, solve
@@ -24,11 +24,22 @@ ROUNDS = {"round_1": 1, "round_2": 2, "round_3": 3}
 class Game:
     """A match in progress, and what only the test knows about it."""
 
-    def __init__(self, address: str, clock: FakeClock, created: Created, players: int) -> None:
+    def __init__(
+        self,
+        address: str,
+        clock: FakeClock,
+        created: Created,
+        players: int,
+        company: CompanyName | None = None,
+    ) -> None:
         self.address = address
         self.clock = clock
         self.group = fill_room(address, players)
         self.ids = [f"p{n}" for n in range(1, players + 1)]
+        if company:  # Otherwise it stays on random
+            settings = self.group[0].wait_for_room(lambda _: True)["settings"]
+            changed = self.group[0].post("/settings", {**settings, "company": company})
+            assert changed.status_code == 200
         self.group[0].post("/start")
         self.roles = [player.wait_for("your_role")["role"] for player in self.group]
         self.gone: list[ScriptedPlayer] = []
@@ -106,12 +117,25 @@ def matches_in_memory() -> set[int]:
 # Whole matches with the real sandbox
 
 
-@pytest.mark.parametrize("players", [4, 5, 6])
-@pytest.mark.parametrize("sabotage", [False, True])
+FIRST_TASK = {
+    "geronimos": "read_quantity",
+    "mvideo": "gather_silicon",
+    "blaute": "poach_closeai_engineers",
+}
+
+
+@pytest.mark.parametrize("company", FIRST_TASK)
+@pytest.mark.parametrize(("players", "sabotage"), [(4, False), (5, False), (6, False), (6, True)])
 def test_whole_match_with_real_code(
-    real_address: str, clock: FakeClock, created: Created, players: int, sabotage: bool
+    real_address: str,
+    clock: FakeClock,
+    created: Created,
+    company: CompanyName,
+    players: int,
+    sabotage: bool,
 ) -> None:
-    game = Game(real_address, clock, created, players)
+    game = Game(real_address, clock, created, players, company)
+    assert game.content.tasks[0].name == FIRST_TASK[company]
     for number, (coding, standup) in enumerate(
         [("round_1", "standup_1"), ("round_2", "standup_2"), ("round_3", "final_standup")], 1
     ):

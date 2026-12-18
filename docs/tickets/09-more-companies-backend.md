@@ -22,12 +22,12 @@ The host can pick mvideo or blaute, or leave it on random, and play a full match
 
 ## Acceptance criteria
 
-- [ ] Scripted players can finish a full match with each company
-- [ ] The doc 08 example orders give $140 and $565
-- [ ] 1,000 seeded matches per company pass the same checks as ticket 04
-- [ ] 1,000 imwong answers per company pass the same checks as ticket 07
-- [ ] `machine_learn` twists never change the cutoff rule
-- [ ] Random picks all three companies
+- [x] Scripted players can finish a full match with each company
+- [x] The doc 08 example orders give $140 and $565
+- [x] 1,000 seeded matches per company pass the same checks as ticket 04
+- [x] 1,000 imwong answers per company pass the same checks as ticket 07
+- [x] `machine_learn` twists never change the cutoff rule
+- [x] Random picks all three companies
 
 ## Not in this ticket
 

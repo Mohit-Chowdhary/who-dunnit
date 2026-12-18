@@ -3,7 +3,16 @@
 import random
 from fractions import Fraction
 
-from app.packs._pack import Inputs, Pack, Task, TwistRule, UnusableInputsError, Value, Working
+from app.packs._pack import (
+    Inputs,
+    Pack,
+    Solve,
+    Task,
+    TwistRule,
+    UnusableInputsError,
+    Value,
+    Working,
+)
 
 MENU = {11: 10, 12: 30, 14: 20, 15: 14, 17: 16, 22: 18, 24: 12, 25: 50, 27: 24}
 COUPONS = {"SAVE5": 5, "PIZZA10": 10, "BIG20": 20}
@@ -482,7 +491,7 @@ FINAL_BILL = Task(
 )
 
 
-def _random_order(rng: random.Random) -> dict[str, Value]:
+def _random_order(rng: random.Random, _: Solve) -> dict[str, Value]:
     toppings, allergies = _random_toppings(rng)
     return {
         "text": rng.choice([*QUANTITIES, *WORDS, *DOZENS, *DOZENS]),

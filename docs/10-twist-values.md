@@ -93,7 +93,9 @@ The rules themselves are in `02-task-packs.md` and `08-more-packs.md`. These val
 
 The generator skips these by itself, but don't be surprised by them:
 
-- `fit_into_gpu`: broken slots as twist 1, then "within X" as twist 2
+- `fit_into_gpu`: broken slots or bigger slots as twist 1, then "within X" as twist 2
+- `fit_into_gpu`: broken slots of size 0, then chips of size 0 fitting anywhere
+- `machine_learn`: "the letter 3 or more times" together with "4 or 5 or more letters count double", in either order
 - `poach_closeai_engineers`: spies as twist 1, then a new minimum as twist 2
 
 Some other number choices also fail, such as a discount that leaves half a dollar. Those are re-picked too.

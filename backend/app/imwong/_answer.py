@@ -6,11 +6,13 @@ from dataclasses import dataclass
 from textwrap import indent
 from typing import Any
 
+from app.imwong._blaute import BLAUTE
 from app.imwong._geronimos import GERONIMOS
+from app.imwong._mvideo import MVIDEO
 from app.imwong._template import Fix, Template
 from app.packs import TaskContent, Test, Twist, is_correct
 
-TEMPLATES: dict[str, Template] = {**GERONIMOS}  # Ticket 09 adds the other companies
+TEMPLATES: dict[str, Template] = {**GERONIMOS, **MVIDEO, **BLAUTE}
 
 # The same as in docs/09-pm-messages.md
 MESSAGES = (

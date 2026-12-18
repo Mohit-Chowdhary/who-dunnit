@@ -43,6 +43,12 @@ The final answer is the **price**. The order has one slot for each chip that cor
 | `cool_gpu` | A total wafer size of X or more needs 2 extra fans; every wafer of size X needs its own extra fan; if nothing fits, use no fans |
 | `price_gpu` | If nothing fits, sell it as a paperweight for $X; X or more fitted chips double the price; more than X fans adds a $30 power tax; an even number of fans adds $15 for RGB lights |
 
+### Exact meanings
+
+- **Remainders in `cut_shape` twists** always use the blade given, even when that blade is blunt.
+- **An even number of fans** includes 0.
+- **No fans if nothing fits** removes the fans counted so far, so a newer twist can still add some.
+
 ### Example order
 
 Rocks [62, 34, 91], blade 4, slots [2, 3]:
@@ -100,6 +106,16 @@ The final answer is the **share price**. The order has one letter for each engin
 | `launch_ipo` | Hype of X or more adds $25 of FOMO; spending more than $X in total causes a $30 panic; X or more solutions add $100; any single payment over $X leaks to the press and costs $40; the price can't go above $X |
 
 `machine_learn` twists **only ever change the letters and words rules**. The `money[i] <= cutoff` check stays the same all match.
+
+### Exact meanings
+
+- **A new minimum** doesn't bring back engineers who left for being too smart.
+- **Every Xth engineer** counts from 1, so every 3rd means places 3, 6 and so on.
+- **Counting double** in `machine_learn` applies to every match, whichever rule made it match.
+- **Within $10** applies to every total, including groups of three and a payment paired with itself.
+- **Neighbours can't pair** only affects pairs, not groups of three.
+- **A payment over $X** costs $40 once, however many there are.
+- **The highest price** applies after every other rule.
 
 ### Example order
 

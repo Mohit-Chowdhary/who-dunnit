@@ -6,12 +6,13 @@ from collections import defaultdict
 from collections.abc import Sequence
 
 from app.config import MatchRules
+from app.packs._blaute import BLAUTE
 from app.packs._content import CompanyName, MatchContent, Order, TaskContent, Test, TestKind
 from app.packs._geronimos import GERONIMOS
+from app.packs._mvideo import MVIDEO
 from app.packs._pack import Inputs, Pack, Task, Twist, UnusableInputsError, Value
 
-# TEMPORARY: the other two companies play as Geronimos until ticket 09.
-PACKS: dict[CompanyName, Pack] = {name: GERONIMOS for name in ("geronimos", "mvideo", "blaute")}
+PACKS: dict[CompanyName, Pack] = {"geronimos": GERONIMOS, "mvideo": MVIDEO, "blaute": BLAUTE}
 
 # How many normal, twist 1 and twist 2 tests a task has. The usual split is the most likely
 SPLITS = [*[(4, 3, 3)] * 6, (5, 2, 3), (5, 3, 2), (3, 4, 3), (3, 3, 4)]
@@ -104,9 +105,14 @@ def _choose_orders(
     pack: Pack, tasks: Sequence[TaskContent], rng: random.Random, rules: MatchRules
 ) -> list[Order] | None:
     """Orders where every twist matters in 3 or 4 of them, or None if there are none."""
+    by_name = {task.name: task for task in tasks}
+
+    def solve(name: str, *inputs: Value) -> Value:
+        return by_name[name].solve(inputs)
+
     by_effect: dict[frozenset[tuple[int, int]], list[Order]] = defaultdict(list)
     for _ in range(rules.order_candidates):
-        fields = pack.random_order(rng)
+        fields = pack.random_order(rng, solve)
         try:
             answer, effect = _what_matters(tasks, fields)
         except UnusableInputsError:
@@ -159,7 +165,11 @@ def _swap(
 def _what_matters(
     tasks: Sequence[TaskContent], fields: dict[str, Value]
 ) -> tuple[Value, frozenset[tuple[int, int]]]:
-    """An order's answer, and which twists change it, as (task, twist number)."""
+    """An order's answer, and which twists change it, as (task, twist number).
+
+    Forgetting a twist can make a list too long or too short for the next player. Their code might
+    crash or might not, so orders where that decides the result aren't fair.
+    """
     known = dict(fields)
     for task in tasks:
         known[task.name] = task.solve(_inputs(task, known))
@@ -171,12 +181,21 @@ def _what_matters(
             without = known | {task.name: task.solve(_inputs(task, known), {1, 2} - {n})}
             if without[task.name] == known[task.name]:
                 continue
+            uneven = False
             for later in tasks[i + 1 :]:
-                without[later.name] = later.solve(_inputs(later, without))
+                inputs = _inputs(later, without)
+                uneven |= later.task.same_length and _lengths_differ(inputs)
+                without[later.name] = later.solve(inputs)
             if without[tasks[-1].name] != answer:
                 matters.add((i, n))
+            elif uneven:
+                raise UnusableInputsError
     return answer, frozenset(matters)
 
 
 def _inputs(task: TaskContent, known: dict[str, Value]) -> Inputs:
     return tuple(known[source] for source in task.task.sources)
+
+
+def _lengths_differ(inputs: Inputs) -> bool:
+    return len({len(value) for value in inputs if isinstance(value, list)}) > 1

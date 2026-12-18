@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from concurrent.futures import Future
 from dataclasses import replace
 from functools import cache
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from app.config import Config, MatchRules, PmChances
 from app.match import Match, Settings, Vote
@@ -41,7 +41,7 @@ class Table:
         self,
         players: int = 6,
         chances: PmChances = QUIET,
-        company: CompanyName = "geronimos",
+        company: CompanyName | Literal["random"] = "geronimos",
         seed: int = 7,
     ) -> None:
         self.content = content_for(players)

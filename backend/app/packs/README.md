@@ -15,6 +15,6 @@ Tasks, twists, correct solutions, tests, system orders and the checks on them.
 
 ## Adding a company
 
-Describe its tasks in a file like `_geronimos.py`, and add it to `PACKS` in `_create.py`. The generator and checks are shared. Until ticket 09, mvideo and blaute play as Geronimos.
+Describe its tasks in a file like `_geronimos.py`, and add it to `PACKS` in `_create.py`. The generator and checks are shared. `random_order` is given `solve`, for order fields that depend on correct answers, such as one slot for each chip.
 
-Built in ticket 04. Ticket 09 adds the other companies.
+Built in tickets 04 and 09.

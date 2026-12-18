@@ -10,16 +10,19 @@ from typing import Any
 import pytest
 from app.config import Config
 from app.imwong import answer
-from app.packs import MatchContent, TaskContent, create_match, is_correct
+from app.packs import CompanyName, MatchContent, TaskContent, create_match, is_correct
 from tests.perfect_code import perfect_code
 
 CHANCE = Config().match.imwong_correct_chance
 DOC = Path(__file__).parents[2] / "docs" / "09-pm-messages.md"
 
 
+every_company = pytest.mark.parametrize("company", ["geronimos", "mvideo", "blaute"])
+
+
 @cache
-def match(seed: int) -> MatchContent:
-    return create_match("geronimos", 6, seed, Config().match)
+def match(company: CompanyName, seed: int) -> MatchContent:
+    return create_match(company, 6, seed, Config().match)
 
 
 def load(task: TaskContent, code: str) -> Any:
@@ -39,12 +42,13 @@ def passes(task: TaskContent, code: str) -> list[bool]:
     return results
 
 
-def test_1000_answers() -> None:
+@every_company
+def test_1000_answers(company: CompanyName) -> None:
     rng = random.Random(1)
     correct: Counter[int] = Counter()
     for number in range(1000):
         round_number = 2 + number % 2
-        task = match(number % 20).tasks[rng.randrange(6)]
+        task = match(company, number % 20).tasks[rng.randrange(6)]
         code = answer(task, round_number, rng, CHANCE).code
         results = passes(task, code)
         rules = task.requirements(round_number)
@@ -65,11 +69,12 @@ def test_1000_answers() -> None:
     assert min(correct.values()) > 40  # In both rounds
 
 
-def test_correct_answers_are_right_for_any_input() -> None:
+@every_company
+def test_correct_answers_are_right_for_any_input(company: CompanyName) -> None:
     """Not only for the 10 tests. 40 matches have every twist in them."""
     rng = random.Random(2)
     for seed in range(40):
-        content = match(seed)
+        content = match(company, seed)
         functions = {t.name: load(t, answer(t, 3, rng, 1).code) for t in content.tasks}
         for order in content.orders:
             outputs: dict[str, Any] = {}
@@ -86,14 +91,31 @@ ODD_INPUTS: dict[str, list[tuple[Any, ...]]] = {
     "bake_time": [(7717, []), (7727, []), (7737, ["ham"])],
     "deliver": [(7717, 12), (7727, 12), (7737, 12)],
     "final_bill": [(7717, "", 20), (7727, "", 20), (7737, "", 20)],
+    "gather_silicon": [([7717],), ([7727, 60],), ([7737],)],
+    "melt": [([7717],), ([7727, 60],), ([7737],)],
+    "cut_shape": [([7717], 5), ([7727], 3), ([7737, 5], 2)],
+    "fit_into_gpu": [([7717], [7717]), ([7727], [1]), ([1], [7737])],
+    "cool_gpu": [(1, [7717]), (7727, [5]), (0, [7737])],
+    "price_gpu": [(7717, 1), (0, 7727), (7737, 2)],
+    "poach_closeai_engineers": [(["sentinel"], [140]), (["ed"], [7717]), (["jo"], [7727])],
+    "burn_money": [(["sentinel"],), (["sentinel", "ed"],), (["ed", "sentinel"],)],
+    "machine_learn": [
+        (["s"], ["sentinel"], [20], 50),
+        (["e"], ["ed"], [7717], 50),
+        (["e"], ["ed"], [20], 7727),
+    ],
+    "hype_level": [(7717, "hi"), (1, "sentinel"), (7727, "hi!")],
+    "solve_p_np": [([7717, 10], 50), ([10, 20], 7727), ([7737], 50)],
+    "launch_ipo": [(7717, [10], 0), (20, [7727], 0), (20, [10], 7737)],
 }
 
 
+@every_company
 @pytest.mark.parametrize("round_number", [2, 3])
-def test_hidden_inputs_never_reach_the_code(round_number: int) -> None:
+def test_hidden_inputs_never_reach_the_code(company: CompanyName, round_number: int) -> None:
     """Swaps hidden tests for ones that are easy to recognise."""
     for seed in range(20):
-        for task in match(seed).tasks:
+        for task in match(company, seed).tasks:
             visible = task.visible_tests(round_number)
             hidden = [
                 replace(visible[0], inputs=inputs, answer=task.solve(inputs))
@@ -105,9 +127,10 @@ def test_hidden_inputs_never_reach_the_code(round_number: int) -> None:
                 assert not any(sign in code for sign in SIGNS)
 
 
-def test_round_2_answers_dont_depend_on_the_future_twist() -> None:
+@every_company
+def test_round_2_answers_dont_depend_on_the_future_twist(company: CompanyName) -> None:
     for seed in range(20):
-        for task in match(seed).tasks:
+        for task in match(company, seed).tasks:
             kept = tuple(test for test in task.tests if test.kind != "twist_2")
             without = replace(task, twists=task.twists[:1], tests=kept)
             for n in range(10):
@@ -115,13 +138,16 @@ def test_round_2_answers_dont_depend_on_the_future_twist() -> None:
                 assert with_future == answer(without, 2, random.Random(n), CHANCE)
 
 
+@every_company
 @pytest.mark.parametrize("round_number", [2, 3])
-def test_broken_answers_vary_and_always_fail_something(round_number: int) -> None:
+def test_broken_answers_vary_and_always_fail_something(
+    company: CompanyName, round_number: int
+) -> None:
     kinds = ["normal", "twist_1", "twist_2"][:round_number]
     codes: dict[str, set[str]] = {}
     messages = set()
     for seed in range(5):
-        for task in match(seed).tasks:
+        for task in match(company, seed).tasks:
             for n in range(30):
                 given = answer(task, round_number, random.Random(n), 0)
                 results = zip(passes(task, given.code), task.tests, strict=True)

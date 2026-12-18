@@ -10,10 +10,10 @@
 
 | | |
 |---|---|
-| **Stage** | Real players can play a whole match in the browser, with sabotage, imwong, the PM and all three company themes. Every company still uses the Geronimos tasks |
+| **Stage** | Real players can play a whole match in the browser, with sabotage, imwong, the PM and all three companies, each with its own tasks and theme |
 | **Coding allowed?** | **Yes.** Approved by the user on 2026-12-17 |
-| **Next ticket** | 09 |
-| **Last updated** | 2026-12-19, session `2026-12-18-sabotage-screens` |
+| **Next ticket** | 10, once the user has chosen servers and a domain |
+| **Last updated** | 2026-12-19, session `2026-12-19-more-companies` |
 
 ## Tickets
 
@@ -27,7 +27,7 @@
 | [06 Play a match](docs/tickets/06-play-a-match-frontend.md) | Frontend | 03, 05 | DONE | `2026-12-17-play-a-match` | 70 quick tests and 10 real browser tests pass. The user approved the screens |
 | [07 Sabotage and jokes](docs/tickets/07-sabotage-and-jokes-backend.md) | Backend | 05 | DONE | `2026-12-18-sabotage` | 402 tests and all checks pass. Of 1,000 imwong answers, all passed both visible tests and 16.3% were correct |
 | [08 Sabotage and jokes](docs/tickets/08-sabotage-and-jokes-frontend.md) | Frontend | 06, 07 | DONE | `2026-12-18-sabotage-screens` | 88 quick tests and 14 real browser tests pass. The user approved the themes |
-| [09 More companies](docs/tickets/09-more-companies-backend.md) | Backend | 07 | TODO | | |
+| [09 More companies](docs/tickets/09-more-companies-backend.md) | Backend | 07 | DONE | `2026-12-19-more-companies` | 442 tests and all checks pass. 1,000 matches checked for each company and number of players, slowest created in 11 seconds on a busy computer |
 | [10 Go online](docs/tickets/10-go-online.md) | Hosting | 08, 09, servers and domain | TODO | | |
 
 **Statuses:** TODO, IN PROGRESS, BLOCKED (say why), REVIEW (waiting for the user), DONE
@@ -112,7 +112,6 @@ Add bugs here with the task they belong to, and remove them once fixed.
 
 - **Backend, found in ticket 06:** an opened task doesn't say whose it was, so until a standup shows it, its tab just says "An opened task". Adding the owner's `player_id` to `TaskView` would fix it.
 - **Backend, found in ticket 06:** `player_status` doesn't say when someone disconnected, and the browser isn't told the 2-minute limit, so others see "Reconnecting..." without the countdown from doc 05.
-- **Ticket 09:** until then, mvideo, blaute and random all play as Geronimos. `match.company` still gives the name that was picked.
 
 ## Commands
 
@@ -212,6 +211,13 @@ Newest first. Keep each entry to about 5 lines.
 - Left to do:
 - Next agent should know:
 ```
+
+### 2026-12-19-more-companies
+- Did: ticket 09. The mvideo and blaute packs and their imwong answers. Added "Exact meanings" to doc 08, more impossible twist pairs to doc 10, and a rule about uneven lists to doc 02.
+- Checked: every criterion. 21 deliberate bugs were each caught by a test. Whole matches ran real code in Docker at every company.
+- Left to do: nothing in this ticket. Nothing is committed yet. The new companies haven't been played in a browser.
+- Next agent should know: `random_order` now gets `solve`, because `slots` and `letters` depend on correct answers. Orders are skipped when a forgotten twist makes lists uneven without changing the answer, since only some players' code would crash.
+- For ticket 10: creating a match uses a whole processor core, and the briefing is 20 seconds. mvideo took up to 7 seconds and blaute up to 11, so time it on the real server.
 
 ### 2026-12-18-sabotage-screens
 - Did: ticket 08. The PM's box and standup comments, the imwong button and tab, the imposter's tools in Private notes, the results reveal, and the three themes and logos. Added "Company themes" to doc 11.

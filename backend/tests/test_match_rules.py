@@ -1,16 +1,39 @@
 """Every rule about phases, votes, leaving and winning, on one match without a server."""
 
+from collections import Counter
 from collections.abc import Sequence
 from concurrent.futures import Future
 from typing import Any
 
 import pytest
+from app.config import MatchRules
 from app.errors import ErrorCode, GameError
 from app.match import RunTests
+from app.packs import CompanyName, MatchContent
 from app.sandbox import Result, Run
-from tests.match_table import LENGTHS, Sent, Table
+from tests.match_table import LENGTHS, Sent, Table, content_for
 
 pytestmark = pytest.mark.usefixtures("quick_creation")
+
+# Companies
+
+
+def test_random_picks_all_three_companies(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked_for: list[str] = []
+
+    def create(company: CompanyName, players: int, seed: int, rules: MatchRules) -> MatchContent:
+        asked_for.append(company)
+        return content_for(players)
+
+    monkeypatch.setattr("app.match._match.create_match", create)
+    for seed in range(90):
+        table = Table(company="random", seed=seed)
+        table.go_to("round_1")
+        assert table.match.view("p1").company == asked_for[-1]
+    picked = Counter(asked_for)
+    assert picked.keys() == {"geronimos", "mvideo", "blaute"}
+    assert min(picked.values()) >= 15
+
 
 # Phases
 

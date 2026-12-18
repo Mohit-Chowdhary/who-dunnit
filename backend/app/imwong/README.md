@@ -16,4 +16,4 @@ Checking runs imwong's own code inside this process, which is safe because nothi
 
 Write a template for each task in a file like `_geronimos.py`, and add it to `TEMPLATES` in `_answer.py`. Every twist needs a right way and several wrong ones, under the twist's name from `packs`.
 
-Built in ticket 07. Ticket 09 adds the other companies.
+Built in tickets 07 and 09.

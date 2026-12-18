@@ -8,6 +8,7 @@ from typing import Any
 Value = int | str | bool | list[int] | list[str]
 Inputs = tuple[Value, ...]
 Working = dict[str, Any]  # A half-finished answer, which twists can change
+Solve = Callable[..., Any]  # Gets a task's name and inputs. Gives its correct answer this match
 
 
 class UnusableInputsError(Exception):
@@ -51,6 +52,7 @@ class Task:
     finish: Callable[[Working], Value]
     twists: tuple[TwistRule, ...]
     random_inputs: Callable[[random.Random], Inputs]
+    same_length: bool = False  # Whether players are promised that all its lists match in length
 
     def solve(self, inputs: Inputs, twists: Iterable[Twist] = ()) -> Value:
         """The correct answer. Twists check the original inputs and apply in order."""
@@ -63,4 +65,4 @@ class Task:
 @dataclass(frozen=True)
 class Pack:
     tasks: tuple[Task, ...]  # Each task comes after the ones it needs. The last gives the answer
-    random_order: Callable[[random.Random], dict[str, Value]]
+    random_order: Callable[[random.Random, Solve], dict[str, Value]]

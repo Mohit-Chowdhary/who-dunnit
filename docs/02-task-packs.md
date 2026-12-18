@@ -196,6 +196,8 @@ Random orders often miss a twist, or hide a mistake made earlier. So the server:
 3. Picks 20 orders where every active twist matters in 3 or 4 of them.
 4. If it can't, picks new twists and tries again.
 
+Forgetting a twist can make a list too long or too short for the next player, whose code might then crash or might not. Orders where only that decides the result are never picked.
+
 In a rough test with 6 players, this worked on about 1 in 3 to 1 in 6 tries, depending on the company. Each try took under 0.2 seconds, so it can run during the briefing.
 
 ### Standalone tasks in future packs
