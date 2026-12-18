@@ -143,7 +143,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "ROOM_NOT_FOUND" | "ROOM_FULL" | "NAME_TAKEN" | "ALREADY_IN_ROOM" | "NOT_IN_ROOM" | "MATCH_STARTED" | "NOT_HOST" | "BAD_PLAYER_COUNT" | "TOO_FAST" | "BAD_INPUT" | "WRONG_SITE";
+        ErrorCode: "ROOM_NOT_FOUND" | "ROOM_FULL" | "NAME_TAKEN" | "ALREADY_IN_ROOM" | "NOT_IN_ROOM" | "MATCH_STARTED" | "NOT_HOST" | "BAD_PLAYER_COUNT" | "TOO_FAST" | "BAD_INPUT" | "WRONG_SITE" | "NOT_NOW" | "CODE_TOO_LONG";
         /** ErrorResponse */
         ErrorResponse: {
             error: components["schemas"]["ErrorCode"];
@@ -177,7 +177,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "connected" | "reconnecting";
+            status: "connected" | "reconnecting" | "removed" | "voted_out";
         };
         /**
          * RoomView
@@ -186,11 +186,8 @@ export interface components {
         RoomView: {
             /** Room Id */
             room_id: string;
-            /**
-             * Phase
-             * @enum {string}
-             */
-            phase: "lobby" | "briefing";
+            /** Phase */
+            phase: "lobby" | ("briefing" | "round_1" | "standup_1" | "round_2" | "standup_2" | "round_3" | "final_standup" | "repair" | "system_tests" | "early_final_vote" | "results");
             /** Host */
             host: string;
             /** Players */
@@ -243,6 +240,44 @@ export interface components {
             success: true;
         };
         /**
+         * CodeSaved
+         * @description The server has your edit. `state` is its Yjs state vector in base64.
+         *
+         *     If your copy has anything beyond `state`, an edit went missing, so send it again.
+         */
+        CodeSaved: {
+            /**
+             * Type
+             * @default code_saved
+             * @constant
+             */
+            type: "code_saved";
+            /** Task */
+            task: string;
+            /** State */
+            state: string;
+        };
+        /**
+         * CursorMoved
+         * @description Someone else's only cursor. See `Cursor`.
+         */
+        CursorMoved: {
+            /**
+             * Type
+             * @default cursor
+             * @constant
+             */
+            type: "cursor";
+            /** Task */
+            task: string;
+            /** Player Id */
+            player_id: string;
+            /** Anchor */
+            anchor: number;
+            /** Head */
+            head: number;
+        };
+        /**
          * ErrorMessage
          * @description Something you sent was refused.
          */
@@ -257,12 +292,127 @@ export interface components {
             /** Message */
             message: string;
         };
+        /**
+         * FinishedTask
+         * @description A task with both of its twists, shown once the match is over.
+         */
+        FinishedTask: {
+            /** Player Id */
+            player_id: string;
+            /** Task */
+            task: string;
+            /** Requirements */
+            requirements: string[];
+        };
+        /** GameOver */
+        GameOver: {
+            /**
+             * Type
+             * @default game_over
+             * @constant
+             */
+            type: "game_over";
+            result: components["schemas"]["ResultView"];
+        };
+        /**
+         * MatchView
+         * @description Everything one player may know about the match right now.
+         */
+        MatchView: {
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "briefing" | "round_1" | "standup_1" | "round_2" | "standup_2" | "round_3" | "final_standup" | "repair" | "system_tests" | "early_final_vote" | "results";
+            /** Ends At */
+            ends_at: number | null;
+            /**
+             * Company
+             * @enum {string}
+             */
+            company: "geronimos" | "mvideo" | "blaute";
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "civilian" | "imposter";
+            task: components["schemas"]["TaskView"] | null;
+            /** Opened Tasks */
+            opened_tasks: components["schemas"]["TaskView"][];
+            standup: components["schemas"]["StandupView"] | null;
+            my_vote: components["schemas"]["MyVote"] | null;
+            result: components["schemas"]["ResultView"] | null;
+        };
+        /**
+         * MyVote
+         * @description Your own vote. `target` is null if you skipped.
+         */
+        MyVote: {
+            /** Target */
+            target: string | null;
+        };
+        /**
+         * PhaseChanged
+         * @description Also sent with the same phase if its end moves.
+         */
+        PhaseChanged: {
+            /**
+             * Type
+             * @default phase_changed
+             * @constant
+             */
+            type: "phase_changed";
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "briefing" | "round_1" | "standup_1" | "round_2" | "standup_2" | "round_3" | "final_standup" | "repair" | "system_tests" | "early_final_vote" | "results";
+            /** Ends At */
+            ends_at: number | null;
+        };
+        /** PlayerStatusChanged */
+        PlayerStatusChanged: {
+            /**
+             * Type
+             * @default player_status
+             * @constant
+             */
+            type: "player_status";
+            /** Player Id */
+            player_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "connected" | "reconnecting" | "removed" | "voted_out";
+        };
         /** Range */
         Range: {
             /** Low */
             low: number;
             /** High */
             high: number;
+        };
+        /** ResultView */
+        ResultView: {
+            /**
+             * Winner
+             * @enum {string}
+             */
+            winner: "civilians" | "imposter";
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "system_tests" | "early_vote" | "imposter_left" | "too_few_players";
+            /** Imposter */
+            imposter: string;
+            /** Orders */
+            orders: boolean[] | null;
+            /** Orders To Win */
+            orders_to_win: number;
+            /** Tasks */
+            tasks: components["schemas"]["FinishedTask"][];
         };
         /**
          * RoomUpdated
@@ -276,6 +426,21 @@ export interface components {
              */
             type: "room_updated";
             room: components["schemas"]["RoomView"];
+        };
+        /** StandupData */
+        StandupData: {
+            /**
+             * Type
+             * @default standup_data
+             * @constant
+             */
+            type: "standup_data";
+            standup: components["schemas"]["StandupView"];
+        };
+        /** StandupView */
+        StandupView: {
+            /** Scores */
+            scores: components["schemas"]["TaskScore"][];
         };
         /**
          * StateSync
@@ -296,6 +461,102 @@ export interface components {
             timer_ranges: components["schemas"]["TimerRanges"];
             /** Min Players */
             min_players: number;
+            match: components["schemas"]["MatchView"] | null;
+        };
+        /**
+         * TaskEdited
+         * @description Someone else's edit to an opened task, as a Yjs update in base64.
+         */
+        TaskEdited: {
+            /**
+             * Type
+             * @default task_edit
+             * @constant
+             */
+            type: "task_edit";
+            /** Task */
+            task: string;
+            /** Update */
+            update: string;
+        };
+        /**
+         * TaskOpened
+         * @description Sent when a task opens, and again for each opened task when a round or repair starts.
+         */
+        TaskOpened: {
+            /**
+             * Type
+             * @default task_opened
+             * @constant
+             */
+            type: "task_opened";
+            task: components["schemas"]["TaskView"];
+        };
+        /**
+         * TaskScore
+         * @description How one player's task is going, as everyone sees it at a standup.
+         */
+        TaskScore: {
+            /** Player Id */
+            player_id: string;
+            /** Task */
+            task: string;
+            /** Requirements */
+            requirements: string[];
+            /** Passed */
+            passed: number;
+            /** Total */
+            total: number;
+            /** Code */
+            code: string | null;
+        };
+        /**
+         * TaskView
+         * @description A task you can see. `code` is its whole Yjs document in base64, with its text in "code".
+         */
+        TaskView: {
+            /** Name */
+            name: string;
+            /** Requirements */
+            requirements: string[];
+            /** Starter Code */
+            starter_code: string;
+            /** Tests */
+            tests: components["schemas"]["VisibleTest"][];
+            /** Code */
+            code: string;
+            /** Editable */
+            editable: boolean;
+        };
+        /**
+         * TestOutcome
+         * @description How one visible test went. `returned` is null if the code crashed or was stopped.
+         */
+        TestOutcome: {
+            /** Passed */
+            passed: boolean;
+            /** Returned */
+            returned: string | null;
+            /** Error */
+            error: string | null;
+        };
+        /**
+         * TestResult
+         * @description What happened when you ran the visible tests, in the same order as they're shown.
+         */
+        TestResult: {
+            /**
+             * Type
+             * @default test_result
+             * @constant
+             */
+            type: "test_result";
+            /** Task */
+            task: string;
+            /** Results */
+            results: components["schemas"]["TestOutcome"][];
+            /** Printed */
+            printed: string;
         };
         /**
          * TimerRanges
@@ -327,8 +588,124 @@ export interface components {
              */
             repair: components["schemas"]["Range"];
         };
+        /**
+         * VisibleTest
+         * @description A test as text, such as `order_cost(11, 2)` and `20`.
+         */
+        VisibleTest: {
+            /** Call */
+            call: string;
+            /** Answer */
+            answer: string;
+        };
+        /**
+         * VoteResult
+         * @description Who is out, or null for nobody. Never says whether they were the imposter.
+         */
+        VoteResult: {
+            /**
+             * Type
+             * @default vote_result
+             * @constant
+             */
+            type: "vote_result";
+            /** Out */
+            out: string | null;
+        };
+        /** YourRole */
+        YourRole: {
+            /**
+             * Type
+             * @default your_role
+             * @constant
+             */
+            type: "your_role";
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "civilian" | "imposter";
+        };
+        /**
+         * YourTask
+         * @description Your private task. Sent when a round or repair starts.
+         */
+        YourTask: {
+            /**
+             * Type
+             * @default your_task
+             * @constant
+             */
+            type: "your_task";
+            task: components["schemas"]["TaskView"];
+        };
+        /**
+         * Cursor
+         * @description Where your cursor is in an opened task, counted in characters as JavaScript does.
+         *
+         *     The selection runs from `anchor` to `head`. They're the same if nothing is selected.
+         */
+        Cursor: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "cursor";
+            /** Task */
+            task: string;
+            /** Anchor */
+            anchor: number;
+            /** Head */
+            head: number;
+        };
+        /**
+         * RunTests
+         * @description Run a task you may edit against its 2 visible tests.
+         */
+        RunTests: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "run_tests";
+            /** Task */
+            task: string;
+        };
+        /**
+         * TaskEdit
+         * @description An edit to code you may change, as a Yjs update in base64.
+         */
+        TaskEdit: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "task_edit";
+            /** Task */
+            task: string;
+            /**
+             * Update
+             * Format: base64
+             */
+            update: string;
+        };
+        /**
+         * Vote
+         * @description Vote a player out, or skip with null. Replaces your earlier vote.
+         */
+        Vote: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "vote";
+            /** Target */
+            target: string | null;
+        };
         /** @description Everything the server sends over the WebSocket. Check `type`. */
-        ServerMessage: components["schemas"]["StateSync"] | components["schemas"]["RoomUpdated"] | components["schemas"]["ErrorMessage"];
+        ServerMessage: components["schemas"]["StateSync"] | components["schemas"]["RoomUpdated"] | components["schemas"]["ErrorMessage"] | components["schemas"]["PhaseChanged"] | components["schemas"]["PlayerStatusChanged"] | components["schemas"]["YourRole"] | components["schemas"]["YourTask"] | components["schemas"]["TaskOpened"] | components["schemas"]["TaskEdited"] | components["schemas"]["CursorMoved"] | components["schemas"]["CodeSaved"] | components["schemas"]["TestResult"] | components["schemas"]["StandupData"] | components["schemas"]["VoteResult"] | components["schemas"]["GameOver"];
+        /** @description Everything a player can send over the WebSocket. */
+        PlayerMessage: components["schemas"]["TaskEdit"] | components["schemas"]["RunTests"] | components["schemas"]["Cursor"] | components["schemas"]["Vote"];
     };
     responses: never;
     parameters: never;

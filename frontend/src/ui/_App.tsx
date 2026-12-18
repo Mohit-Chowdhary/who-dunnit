@@ -5,11 +5,13 @@ import "@fontsource/tinos/700.css";
 import "./_styles.css";
 import { useEffect, useSyncExternalStore } from "react";
 import type { Game, GameState } from "../client";
+import type { Codes } from "../editor";
 import { Home } from "./_Home";
 import { Lobby } from "./_Lobby";
+import { Match } from "./_Match";
 import { Button, Window } from "./_parts";
 
-export function App({ game }: { game: Game }) {
+export function App({ game, codes }: { game: Game; codes: Codes }) {
   const state = useSyncExternalStore(game.subscribe, game.current);
   const path = pathFor(state);
 
@@ -26,7 +28,7 @@ export function App({ game }: { game: Game }) {
         </Window>
       </div>
       <div className="app">
-        <Page game={game} state={state} />
+        <Page game={game} codes={codes} state={state} />
       </div>
     </>
   );
@@ -38,16 +40,10 @@ function pathFor(state: GameState): string | null {
   return null;
 }
 
-function Page({ game, state }: { game: Game; state: GameState }) {
+function Page({ game, codes, state }: { game: Game; codes: Codes; state: GameState }) {
   switch (state.page) {
     case "connecting":
-      return (
-        <main className="centred">
-          <p className="label" role="status">
-            Connecting...
-          </p>
-        </main>
-      );
+      return <Connecting />;
     case "elsewhere":
       return (
         <main className="centred">
@@ -65,12 +61,17 @@ function Page({ game, state }: { game: Game; state: GameState }) {
       return <Home game={game} notice={state.notice} />;
     case "room":
       if (state.room.phase === "lobby") return <Lobby game={game} state={state} />;
-      return (
-        <main className="centred">
-          <Window title="Match started">
-            <p>The match has started. Its screens arrive in ticket 06.</p>
-          </Window>
-        </main>
-      );
+      if (!state.match) return <Connecting />;
+      return <Match game={game} codes={codes} state={state} />;
   }
+}
+
+function Connecting() {
+  return (
+    <main className="centred">
+      <p className="label" role="status">
+        Connecting...
+      </p>
+    </main>
+  );
 }

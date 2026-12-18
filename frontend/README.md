@@ -5,11 +5,11 @@ The website players see. React and TypeScript, built with Vite. The commands are
 ```
 src/
   client/   current state and sending actions
+  editor/   the code editor, live cursors and autosave
   ui/       pages, panels and themes
 e2e/        tests that play in several real browsers against the real server
+            quick_server.py is that server, but the host may pick very short timers
 ```
-
-Ticket 06 adds `editor/`, for the code editor, live cursors and autosave.
 
 - **Import rule:** other folders may only import from a module's `index.ts`. Files starting with `_` are private, and the check command enforces this.
 - **Message types** in `client/_contract.ts` are generated from `contract/openapi.json`. Never edit them by hand.

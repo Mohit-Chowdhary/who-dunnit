@@ -10,7 +10,10 @@ class FakeSocket {
   }
   onmessage: ((event: { data: string }) => void) | null = null;
   onclose: ((event: { code: number }) => void) | null = null;
+  static readonly OPEN = 1;
+  readyState = 1;
   close = vi.fn();
+  send = vi.fn();
   constructor(readonly url: string) {
     FakeSocket.all.push(this);
   }
@@ -65,6 +68,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  localStorage.clear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -203,4 +207,92 @@ test("refused settings go back to what they were", async () => {
   answers["/settings"] = () => refuse("BAD_INPUT", "A timer is outside its allowed range.");
   expect(await game.changeSettings({ repair: 1 })).toMatchObject({ code: "BAD_INPUT" });
   expect(settingsOf(game)).toEqual(room.settings);
+});
+
+const task = {
+  name: "deliver",
+  requirements: ["Deliver it."],
+  starter_code: "",
+  tests: [],
+  code: "",
+  editable: true,
+};
+const started = {
+  ...sync,
+  room: { ...room, phase: "standup_2" },
+  match: {
+    phase: "standup_2",
+    ends_at: 1100,
+    company: "geronimos",
+    role: "civilian",
+    task,
+    opened_tasks: [],
+    standup: { scores: [] },
+    my_vote: null,
+    result: null,
+  },
+};
+
+async function inMatch(): Promise<Game> {
+  const game = await inRoom();
+  FakeSocket.last.hear(started);
+  return game;
+}
+
+function matchOf(game: Game) {
+  const state = game.current();
+  if (state.page !== "room" || !state.match) throw new Error("Not in a match");
+  return state.match;
+}
+
+test("when the match starts, the browser asks for everything it may now see", async () => {
+  await inRoom();
+  FakeSocket.last.hear({ type: "room_updated", room: { ...room, phase: "briefing" } });
+  expect(FakeSocket.all).toHaveLength(2);
+});
+
+test("a refused vote goes back to the one before", async () => {
+  const game = await inMatch();
+  expect(matchOf(game).myVote).toBeUndefined();
+  game.vote(null);
+  game.vote("p2");
+  expect(FakeSocket.last.send).toHaveBeenLastCalledWith('{"type":"vote","target":"p2"}');
+  expect(matchOf(game).myVote).toBe("p2");
+  FakeSocket.last.hear({ type: "error", error: "BAD_INPUT", message: "No." });
+  expect(matchOf(game).myVote).toBeNull();
+  expect(game.current()).toMatchObject({ refusal: { message: "No." } });
+});
+
+test("a late edit being refused doesn't show on the standup", async () => {
+  const game = await inMatch();
+  FakeSocket.last.hear({ type: "error", error: "NOT_NOW", message: "Too late." });
+  expect(game.current()).toMatchObject({ refusal: null });
+});
+
+test("a new phase forgets the vote, but the same phase with a new end doesn't", async () => {
+  const game = await inMatch();
+  game.vote("p2");
+  FakeSocket.last.hear({ type: "phase_changed", phase: "standup_2", ends_at: 1050 });
+  expect(matchOf(game)).toMatchObject({ endsAt: 1050, myVote: "p2" });
+  FakeSocket.last.hear({ type: "phase_changed", phase: "round_3", ends_at: 1400 });
+  expect(matchOf(game)).toMatchObject({ phase: "round_3", myVote: undefined, scores: null });
+});
+
+test("your own task stops being private once it's opened", async () => {
+  const game = await inMatch();
+  FakeSocket.last.hear({ type: "task_opened", task });
+  FakeSocket.last.hear({ type: "task_opened", task }); // Sent again each round
+  expect(matchOf(game).task).toBeNull();
+  expect(matchOf(game).openedTasks).toHaveLength(1);
+});
+
+test("coming back too late says why you're not in the match", async () => {
+  await inMatch();
+  answers["/me"] = () => reply({ seat: null });
+  const later = new Game();
+  await later.open();
+  expect(later.current()).toMatchObject({ notice: expect.stringMatching(/more than 2 minutes/) });
+  const again = new Game();
+  await again.open();
+  expect(again.current()).toEqual({ page: "home", notice: null });
 });

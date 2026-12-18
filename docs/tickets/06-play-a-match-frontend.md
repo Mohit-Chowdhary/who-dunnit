@@ -26,17 +26,17 @@ Show the user the coding screen first, then standup, then results. Get approval 
 
 ## Acceptance criteria
 
-- [ ] 4 browser profiles can finish a full Geronimos match
-- [ ] **Refreshing while typing keeps all code**, even an edit made just before the refresh
-- [ ] An old browser copy never brings back code after a round has ended
-- [ ] The editor shows Saving or Saved, and locks when time is up
-- [ ] Opened tasks show named live cursors
-- [ ] Reconnecting, removed, voted-out and early final vote screens all work
-- [ ] Test results use an icon and a word, not colour alone
-- [ ] Timers match the server after a refresh
-- [ ] Player names, code and output are always shown as plain text
-- [ ] The user approved the coding, standup and results screens against the references
-- [ ] No emojis, works with a keyboard, and phones show the use-a-computer message
+- [x] 4 browser profiles can finish a full Geronimos match
+- [x] **Refreshing while typing keeps all code**, even an edit made just before the refresh
+- [x] An old browser copy never brings back code after a round has ended
+- [x] The editor shows Saving or Saved, and locks when time is up
+- [x] Opened tasks show named live cursors
+- [x] Reconnecting, removed, voted-out and early final vote screens all work
+- [x] Test results use an icon and a word, not colour alone
+- [x] Timers match the server after a refresh
+- [x] Player names, code and output are always shown as plain text
+- [x] The user approved the coding, standup and results screens against the references
+- [x] No emojis, works with a keyboard, and phones show the use-a-computer message
 
 ## Not in this ticket
 

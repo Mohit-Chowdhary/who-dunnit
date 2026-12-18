@@ -1,13 +1,16 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { ErrorCode, Game, GameState, InRoom, Refusal } from "../client";
+import type { ErrorCode, Game, GameState, InRoom, Refusal, Result } from "../client";
+import type { Codes } from "../editor";
 import { App } from ".";
 
 const lobby: InRoom = {
   page: "room",
   me: "p1",
   online: true,
+  match: null,
+  refusal: null,
   minPlayers: 4,
   clockOffset: 0,
   timerRanges: {
@@ -49,7 +52,7 @@ const actions = {
 
 function show(state: GameState) {
   const game = { ...actions, current: () => state, subscribe: () => () => undefined };
-  render(<App game={game as unknown as Game} />);
+  render(<App game={game as unknown as Game} codes={{} as Codes} />);
 }
 const home: GameState = { page: "home", notice: null };
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
@@ -60,6 +63,7 @@ beforeEach(() => {
     value: { load: () => new Promise(() => undefined) },
   });
   HTMLCanvasElement.prototype.getContext = () => null;
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
   for (const action of Object.values(actions)) action.mockReset().mockResolvedValue(null as never);
 });
 afterEach(() => {
@@ -79,6 +83,8 @@ const REFUSALS: Record<ErrorCode, string> = {
   TOO_FAST: "Wait a moment before trying again.",
   BAD_INPUT: "Pick a nickname of 1 to 16 characters.",
   WRONG_SITE: "That request came from another website.",
+  NOT_NOW: "Code can't be changed or tested right now.",
+  CODE_TOO_LONG: "Code can be at most 8 KB.",
 };
 
 test.each(Object.entries(REFUSALS))("joining shows a message for %s", async (code, message) => {
@@ -161,4 +167,56 @@ test.each([
   show(state);
   const words = screen.getByRole("region", { name: "How to play" }).textContent;
   expect(words).not.toMatch(/imwong|chatbot|\bAI\b|secret|edit|hidden|twist/i);
+});
+
+const results = (changes: Partial<Result>): InRoom => ({
+  ...lobby,
+  room: { ...lobby.room, phase: "results" },
+  match: {
+    phase: "results",
+    endsAt: null,
+    company: "geronimos",
+    role: "civilian",
+    task: null,
+    openedTasks: [],
+    scores: null,
+    owners: {},
+    myVote: undefined,
+    votedOut: undefined,
+    tests: null,
+    result: {
+      winner: "imposter",
+      reason: "system_tests",
+      imposter: "p2",
+      orders: null,
+      orders_to_win: 16,
+      tasks: [],
+      ...changes,
+    },
+  },
+});
+
+test.each([
+  ["imposter", "early_vote", "Imposters win", "wasn't voted out"],
+  ["civilians", "early_vote", "Shipped it!", "was voted out"],
+  ["civilians", "imposter_left", "Shipped it!", "The imposter left"],
+  ["imposter", "too_few_players", "Imposters win", "Too few players"],
+] as const)("results: %s win by %s", (winner, reason, headline, why) => {
+  show(results({ winner, reason }));
+  expect(screen.getByRole("heading", { name: headline })).toBeTruthy();
+  expect(screen.getByText(new RegExp(why))).toBeTruthy();
+});
+
+test("orders appear one at a time, and the winner only after them", () => {
+  vi.useFakeTimers();
+  show(results({ orders: [true, false, true] }));
+  expect(screen.queryByText("Passed")).toBeNull();
+  act(() => void vi.advanceTimersByTime(250));
+  expect(screen.getAllByText("Passed")).toHaveLength(1);
+  expect(screen.queryByRole("heading", { name: "Imposters win" })).toBeNull();
+  for (let i = 0; i < 2; i++) act(() => void vi.advanceTimersByTime(250));
+  expect(screen.getByText("Failed")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Imposters win" })).toBeTruthy();
+  expect(screen.getByText("2 of 3 orders passed. The team needed 16.")).toBeTruthy();
+  vi.useRealTimers();
 });
