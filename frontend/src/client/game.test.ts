@@ -230,6 +230,10 @@ const started = {
     standup: { scores: [] },
     my_vote: null,
     result: null,
+    pm: null,
+    imwong: { unlocked: false, can_ask: false, answer: null },
+    next_twist: null,
+    secret_edit_until: null,
   },
 };
 
@@ -295,4 +299,86 @@ test("coming back too late says why you're not in the match", async () => {
   const again = new Game();
   await again.open();
   expect(again.current()).toEqual({ page: "home", notice: null });
+});
+
+const hear = (message: object) => FakeSocket.last.hear(message);
+const sent = () =>
+  FakeSocket.last.send.mock.calls.map(([text]) => JSON.parse(String(text)) as object);
+
+test("a PM joke never replaces their last message, and goes with the round", async () => {
+  const game = await inMatch();
+  hear({ type: "phase_changed", phase: "round_3", ends_at: 1400 });
+  hear({ type: "pm_message", said: { text: "Surprise!", rule: "Add 1." }, callout: false });
+  hear({ type: "pm_message", said: { text: "IPO!", rule: null }, callout: true });
+  expect(matchOf(game)).toMatchObject({
+    pm: { said: { text: "Surprise!", rule: "Add 1." }, phase: "round_3" },
+    callout: "IPO!",
+  });
+  hear({ type: "phase_changed", phase: "final_standup", ends_at: 1500 });
+  expect(matchOf(game)).toMatchObject({ pm: { phase: "round_3" }, callout: null });
+});
+
+test("imwong answers once each round, and the last answer stays", async () => {
+  const game = await inMatch();
+  hear({ type: "phase_changed", phase: "round_2", ends_at: 1400 });
+  expect(matchOf(game).imwong).toMatchObject({ unlocked: false, canAsk: false });
+  hear({ type: "imwong_unlocked" });
+  expect(matchOf(game).imwong).toMatchObject({ unlocked: true, canAsk: true });
+  game.askImwong("deliver");
+  expect(sent().at(-1)).toEqual({ type: "ask_imwong", task: "deliver" });
+  expect(matchOf(game).imwong.asking).toBe(true);
+  const answer = { task: "deliver", message: "Done.", code: "x" };
+  hear({ type: "imwong_answer", answer });
+  expect(matchOf(game).imwong).toEqual({ unlocked: true, canAsk: false, asking: false, answer });
+  hear({ type: "phase_changed", phase: "final_standup", ends_at: 1500 });
+  expect(matchOf(game).imwong.canAsk).toBe(false);
+  hear({ type: "phase_changed", phase: "repair", ends_at: 1600 });
+  expect(matchOf(game).imwong).toMatchObject({ canAsk: true, answer });
+});
+
+test("a refusal says what it was about, and doesn't stop a test run", async () => {
+  const game = await inMatch();
+  hear({ type: "phase_changed", phase: "round_3", ends_at: 1400 });
+  hear({ type: "imwong_unlocked" });
+  game.runTests("deliver");
+  game.askImwong("deliver");
+  hear({ type: "error", error: "NOT_NOW", message: "Not now." });
+  expect(game.current()).toMatchObject({ refusal: { about: "imwong", message: "Not now." } });
+  expect(matchOf(game)).toMatchObject({ tests: { running: true }, imwong: { asking: false } });
+  game.viewTarget("p2");
+  expect(game.current()).toMatchObject({ refusal: null });
+});
+
+test("the imposter's tools open in round 3 and close once used", async () => {
+  const game = await inMatch();
+  hear({ type: "phase_changed", phase: "round_2", ends_at: 1400 });
+  hear({ type: "twist_peek", task: "deliver", rule: "Add 2." });
+  hear({ type: "phase_changed", phase: "standup_2", ends_at: 1450 });
+  expect(matchOf(game).nextTwist).toBe("Add 2.");
+  hear({ type: "phase_changed", phase: "round_3", ends_at: 1600 });
+  hear({ type: "secret_edit_tools", until: 1525 });
+  expect(matchOf(game)).toMatchObject({ nextTwist: null, secretEditUntil: 1525, target: null });
+
+  game.viewTarget("p2");
+  hear({ type: "target_code", player_id: "p2", task: "price", code: "a\nb" });
+  expect(matchOf(game).target).toEqual({ player_id: "p2", task: "price", code: "a\nb" });
+
+  // They typed on that line, so the newer code is fetched and the reason stays on screen
+  game.editSecretly("p2", 2, "b", "c");
+  hear({ type: "error", error: "LINE_CHANGED", message: "That line has changed." });
+  expect(sent().slice(-2)).toEqual([
+    { type: "secret_edit", target: "p2", line: 2, old_text: "b", new_text: "c" },
+    { type: "view_target", target: "p2" },
+  ]);
+  hear({ type: "target_code", player_id: "p2", task: "price", code: "a\nbb" });
+  expect(game.current()).toMatchObject({ refusal: { about: "secret_edit" } });
+
+  game.editSecretly("p2", 2, "bb", "c");
+  hear({ type: "secret_edit_tools", until: null });
+  expect(matchOf(game)).toMatchObject({
+    secretEditUntil: null,
+    secretEditDone: true,
+    target: null,
+  });
+  expect(game.current()).toMatchObject({ refusal: null });
 });

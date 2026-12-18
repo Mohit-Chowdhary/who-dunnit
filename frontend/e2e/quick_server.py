@@ -2,7 +2,7 @@
 whole match quickly. The briefing and the time to reconnect are short too.
 
 Only for tests: python e2e/quick_server.py --port 8011. It changes no game rules, only how long
-things take. The sandbox address comes from SANDBOX_URL, as for the normal server.
+things take and how often the PM jokes while people code. The sandbox address comes from SANDBOX_URL, as for the normal server.
 """
 
 import argparse
@@ -17,6 +17,7 @@ from app.config import (
     Config,
     DefaultTimers,
     MatchRules,
+    PmChances,
     Range,
     TimerRanges,
 )
@@ -27,6 +28,9 @@ QUICK = Config(
     # Only the lowest choices change, so the lobby looks the same
     timer_ranges=TimerRanges(round=Range(5, 600), standup=Range(5, 300), repair=Range(5, 300)),
     match=MatchRules(reconnect_time=8),
+    # These are too rare to wait for otherwise. How often results comments appear stays the same,
+    # because one of them cuts the next timer
+    pm=PmChances(coding_callout=1, repair_line=1),
 )
 
 if __name__ == "__main__":

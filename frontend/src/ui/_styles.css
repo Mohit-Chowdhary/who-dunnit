@@ -1,13 +1,83 @@
 /* Colours, spacing and shapes are explained in docs/11-design-spec.md */
-:root {
+:root,
+.app {
   --background: #54fc81;
   --bar: #5454ff;
   --bar-text: #ffffff;
+  --bar-label: #000000; /* The label in a title bar, and the chosen tab */
+  --bar-label-text: #ffffff;
   --main: #ffe94a;
+  --main-text: #000000;
+  --highlight: #ffe94a;
+  --highlight-text: #000000;
+  --accent: #5454ff;
+  --timer: var(--highlight);
   --warning: #fc5453;
-  --line: 3px solid #000000;
+  --card: #ffffff;
+  --text: #000000;
+  --quiet: #444444;
+  --code-chip: #eeeeee;
+  --off: #cccccc;
+  --off-text: #444444;
+  --focus: #5454ff;
+  --line-colour: #000000;
+  --button-line: #000000;
+  --line: 3px solid var(--line-colour);
   --reading: "Comic Sans MS", "Comic Neue", sans-serif;
   --labels: "Silkscreen", monospace;
+}
+
+/* Company colours, from docs/05-screens.md. Only colours may go here, never sizes or spacing */
+
+.app[data-company="geronimos"] {
+  --background: #006491;
+  --bar: #e31837;
+  --main: #006491;
+  --main-text: #ffffff;
+  --accent: #e31837;
+}
+
+.app[data-company="mvideo"] {
+  --background: #1a1a1a;
+  --bar: #000000;
+  --bar-label: #76b900;
+  --bar-label-text: #000000;
+  --main: #76b900;
+  --highlight: #76b900;
+  --accent: #76b900;
+  --card: #262626;
+  --text: #ffffff;
+  --quiet: #b3b3b3;
+  --code-chip: #3c3c3c;
+  --off: #3c3c3c;
+  --off-text: #b3b3b3;
+  --focus: #ffffff;
+  --line-colour: #3c3c3c;
+  --button-line: #7a7a7a;
+  color-scheme: dark;
+}
+
+/* Black on the orange, because white is too faint at this size */
+.app[data-company="blaute"] {
+  --background: #f4f3ee;
+  --bar: #f4f3ee;
+  --bar-text: #000000;
+  --bar-label: #c15f3c;
+  --bar-label-text: #000000;
+  --main: #c15f3c;
+  --highlight: #c15f3c;
+  --accent: #c15f3c;
+  --timer: #f4f3ee; /* The orange looks too much like the last seconds */
+  --quiet: #5f5b50;
+  --code-chip: #f4f3ee;
+  --line-colour: #b1ada1;
+  --button-line: #5f5b50;
+}
+
+.app {
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--text);
 }
 
 *,
@@ -56,9 +126,9 @@ select,
 button,
 input,
 select {
-  border: var(--line);
-  background: #ffffff;
-  color: #000000;
+  border: 3px solid var(--button-line);
+  background: var(--card);
+  color: var(--text);
 }
 
 button {
@@ -75,16 +145,17 @@ button:hover {
 
 button.main {
   background: var(--main);
+  color: var(--main-text);
 }
 
 button:active {
-  background: #000000;
-  color: #ffffff;
+  background: var(--text);
+  color: var(--card);
 }
 
 button:disabled {
-  background: #cccccc;
-  color: #444444;
+  background: var(--off);
+  color: var(--off-text);
   cursor: not-allowed;
   text-decoration: none;
 }
@@ -101,7 +172,7 @@ input {
 }
 
 :focus-visible {
-  outline: 3px solid #5454ff;
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 
@@ -112,6 +183,7 @@ input {
   padding: 6px 10px;
   border: var(--line);
   background: var(--warning);
+  color: #000000;
 }
 
 .problem svg {
@@ -134,7 +206,7 @@ input {
   display: flex;
   flex-direction: column;
   border: var(--line);
-  background: #ffffff;
+  background: var(--card);
 }
 
 .window > header {
@@ -146,8 +218,8 @@ input {
 
 .window > header h2 {
   padding: 4px 16px;
-  background: #000000;
-  color: #ffffff;
+  background: var(--bar-label);
+  color: var(--bar-label-text);
 }
 
 .inside {
@@ -264,7 +336,7 @@ main {
   gap: 8px 16px;
   padding: 6px 14px;
   border: var(--line);
-  background: #ffffff;
+  background: var(--card);
 }
 
 .two-windows {
@@ -509,17 +581,19 @@ dl.settings {
   min-width: 90px;
   padding: 2px 10px;
   border: var(--line);
-  background: var(--main);
+  background: var(--timer);
+  color: #000000;
   font-size: 26px;
   text-align: center;
 }
 
 .timer.last-seconds {
   background: var(--warning);
+  color: #000000;
 }
 
 .quiet {
-  color: #444444;
+  color: var(--quiet);
 }
 
 .scrolls {
@@ -558,11 +632,45 @@ dl.settings {
 /* Room for the longest PM message, so a new one never moves anything */
 .pm-box {
   flex: none;
-  height: 150px;
+  height: 222px;
 }
 
-.pm-box .inside {
+.pm-box .scrolls {
   flex: 1;
+}
+
+.pm-says {
+  min-height: 100%;
+  padding: 12px 16px;
+}
+
+.pm-says > * + * {
+  margin-top: 8px;
+}
+
+/* Some lines have a second part, below the first */
+.pm-says,
+.pm-text,
+.pm-comment {
+  white-space: pre-line;
+}
+
+.flash {
+  animation: flash 800ms step-end;
+}
+
+@keyframes flash {
+  0%,
+  50% {
+    background: var(--highlight);
+    color: var(--highlight-text);
+  }
+
+  25%,
+  75% {
+    background: none;
+    color: inherit;
+  }
 }
 
 .requirement-list {
@@ -580,7 +688,8 @@ dl.settings {
 }
 
 .requirement-list li.new {
-  background: var(--main);
+  background: var(--highlight);
+  color: var(--highlight-text);
 }
 
 .requirement-list .number {
@@ -626,11 +735,18 @@ dl.settings {
   border-right: var(--line);
   border-radius: 0;
   background: var(--bar);
-  color: #ffffff;
+  color: var(--bar-text);
 }
 
 .tabs [role="tab"][aria-selected="true"] {
-  background: #000000;
+  background: var(--bar-label);
+  color: var(--bar-label-text);
+}
+
+/* Inside the tab, because the row of tabs cuts off anything outside it */
+.tabs [role="tab"]:focus-visible {
+  outline-color: currentcolor;
+  outline-offset: -6px;
 }
 
 .tabs .picture {
@@ -654,7 +770,7 @@ dl.settings {
   align-items: center;
   gap: 6px;
   padding: 4px 12px;
-  color: #ffffff;
+  color: var(--bar-text);
 }
 
 .icon {
@@ -724,7 +840,7 @@ code,
 
 code {
   padding: 0 4px;
-  background: #eeeeee;
+  background: var(--code-chip);
 }
 
 .tests {
@@ -749,6 +865,7 @@ code {
 .outcome .label {
   padding: 0 6px;
   border: 2px solid #000000;
+  color: #000000;
 }
 
 .outcome.passed .label {
@@ -775,6 +892,171 @@ code {
   line-height: 1.2;
 }
 
+.company {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+
+/* As wide as the longest name, so every company's top bar is the same */
+.company-name {
+  width: 100px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* Players' names need the space more */
+@media (max-width: 999px) {
+  .company-name {
+    display: none;
+  }
+}
+
+.logo {
+  flex: none;
+  width: 42px;
+  height: 42px;
+}
+
+/* imwong */
+
+.tab-bar > .ask-imwong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* Only the winking face fits beside the tabs */
+@media (max-width: 799px) {
+  .ask-imwong .words {
+    display: none;
+  }
+}
+
+.imwong-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: currentcolor;
+}
+
+.imwong-icon path {
+  fill-rule: evenodd;
+}
+
+.imwong-icon .wink {
+  visibility: hidden;
+}
+
+.imwong-icon.winks .wink {
+  animation: wink 2.4s step-end infinite;
+}
+
+.imwong-icon.winks .face {
+  animation: open-eye 2.4s step-end infinite;
+}
+
+@keyframes wink {
+  0%,
+  100% {
+    visibility: hidden;
+  }
+
+  80% {
+    visibility: visible;
+  }
+}
+
+@keyframes open-eye {
+  0%,
+  100% {
+    visibility: visible;
+  }
+
+  80% {
+    visibility: hidden;
+  }
+}
+
+.imwong-answer .editor {
+  margin-top: 8px;
+}
+
+/* The imposter's tools. Kept as plain as the rest of the private notes */
+
+.secret-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.secret-choice select {
+  width: min(240px, 100%);
+  padding: 3px 10px;
+  font: 16px/1.45 var(--reading);
+}
+
+.secret-choice button {
+  padding: 2px 14px;
+}
+
+.secret-lines {
+  background: #000000;
+  color: #ffffff;
+}
+
+.secret-lines li {
+  display: flex;
+  align-items: center;
+}
+
+.secret-lines .line-number {
+  flex: none;
+  width: 40px;
+  padding-right: 12px;
+  color: #9aa0a6;
+  text-align: right;
+}
+
+.secret-lines li > button,
+.secret-lines input {
+  flex: 1;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: #ffffff;
+  font: 16px/1.45 var(--reading);
+  text-align: left;
+  white-space: pre-wrap;
+  word-spacing: 0.25em;
+  overflow-wrap: anywhere;
+}
+
+.secret-lines li > button:hover,
+.secret-lines input {
+  background: #222222;
+}
+
+.secret-lines :focus-visible {
+  outline-color: #ffffff;
+  outline-offset: -3px;
+}
+
+.secret-lines form {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+}
+
+.secret-lines form button {
+  padding: 1px 12px;
+}
+
 /* Briefing */
 
 .briefing {
@@ -793,7 +1075,8 @@ code {
 .notice {
   padding: 8px 14px;
   border: var(--line);
-  background: var(--main);
+  background: var(--highlight);
+  color: var(--highlight-text);
 }
 
 /* Stays in view while reading code below */
@@ -803,7 +1086,7 @@ code {
   top: 0;
   padding: 6px;
   border: var(--line);
-  background: #ffffff;
+  background: var(--card);
   text-align: center;
 }
 
@@ -815,16 +1098,21 @@ code {
   height: 20px;
   margin: 10px 8px 6px;
   border: var(--line);
-  background: #ffffff;
+  background: var(--card);
 }
 
 .big-timer .bar div {
   height: 100%;
-  background: var(--bar);
+  background: var(--accent);
 }
 
 .big-timer.last-seconds {
   background: var(--warning);
+  color: #000000;
+}
+
+.big-timer.last-seconds .bar {
+  background: #ffffff;
 }
 
 .big-timer.last-seconds .bar div {
@@ -845,15 +1133,16 @@ code {
   gap: 10px;
   padding: 10px;
   border: var(--line);
-  background: #ffffff;
+  background: var(--card);
 }
 
 /* An inner frame as well, so choosing never moves anything */
 .card.mine {
-  background: var(--main);
+  background: var(--highlight);
+  color: var(--highlight-text);
   box-shadow:
-    0 0 0 5px var(--main),
-    0 0 0 8px #000000;
+    0 0 0 5px var(--highlight),
+    0 0 0 8px var(--text);
 }
 
 .about {
@@ -952,10 +1241,12 @@ button.about:active {
 
 .orders .passed {
   background: #54fc81;
+  color: #000000;
 }
 
 .orders .failed {
   background: var(--warning);
+  color: #000000;
 }
 
 .verdict {
@@ -973,6 +1264,9 @@ button.about:active {
   flex-direction: column;
   align-items: center;
   gap: 12px;
+  padding: 16px;
+  border: var(--line);
+  background: var(--card);
   font-size: 20px;
   text-align: center;
 }
@@ -1005,10 +1299,15 @@ button.about:active {
   font-weight: 700;
 }
 
+/* The third window, below the imposter and the secret edit */
+.reveal > :nth-child(3) {
+  grid-column: 1 / -1;
+}
+
 .finished-tasks {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr));
+  gap: 16px 24px;
 }
 
 .finished-tasks > li {
@@ -1038,5 +1337,13 @@ button.about:active {
   .reveal,
   .details.with-code {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash,
+  .imwong-icon.winks .wink,
+  .imwong-icon.winks .face {
+    animation: none;
   }
 }

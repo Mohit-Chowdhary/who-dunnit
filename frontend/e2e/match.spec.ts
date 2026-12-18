@@ -1,66 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
-import { expect, test, type Browser, type Page } from "@playwright/test";
-
-/** A player with a browser profile of their own. */
-async function newPlayer(browser: Browser, name: string): Promise<Page> {
-  const page = await (await browser.newContext()).newPage();
-  await page.goto("/");
-  await page.getByLabel("Your name").fill(name);
-  return page;
-}
-
-type Timers = Partial<Record<"round" | "standup" | "repair", number>>;
-
-// One looks like HTML, to prove that names are shown as plain text
-const NAMES = ["Ann", "Bo", "<b>Cy</b>", "Di", "Ed", "Flo"];
-
-/** Players in a started match, with short timers. The host is first. */
-async function startMatch(browser: Browser, timers: Timers, count = 4): Promise<Page[]> {
-  const host = await newPlayer(browser, NAMES[0] ?? "");
-  await host.getByRole("button", { name: "Create a room" }).click();
-  await expect(host).toHaveURL(/\/lobby$/);
-  const code = await host.locator(".code").innerText();
-  const players = [host];
-  for (const name of NAMES.slice(1, count)) {
-    const page = await newPlayer(browser, name);
-    await page.getByLabel("Room code").fill(code);
-    await page.getByRole("button", { name: "Join" }).click();
-    await expect(page).toHaveURL(/\/lobby$/);
-    players.push(page);
-  }
-  const { round = 30, standup = 10, repair = 30 } = timers;
-  const settings = {
-    round_1: round,
-    round_2: round,
-    round_3: round,
-    standup_1: standup,
-    standup_2: standup,
-    final_standup: standup,
-    repair,
-    company: "geronimos",
-  };
-  const saved = await host.evaluate(async (body) => {
-    const answer = await fetch("/settings", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    return answer.ok;
-  }, settings);
-  expect(saved).toBe(true);
-  await host.getByRole("button", { name: "Start" }).click();
-  for (const page of players) await expect(page).toHaveURL(/\/game$/);
-  return players;
-}
-
-/** Replace everything in the open editor. */
-async function writeCode(page: Page, code: string) {
-  const editor = page.locator(".code-window .cm-content");
-  await editor.click();
-  await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.insertText(code);
-}
+import { expect, test, type Page } from "@playwright/test";
+import { civilians, editorText, expectNoSpill, phase, startMatch, writeCode } from "./players";
 
 /** From now on, edits never reach the server, as if the connection dropped them. */
 const loseEdits = (page: Page) =>
@@ -77,24 +18,6 @@ async function typeAtEnd(page: Page, text: string) {
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.type(text);
 }
-
-/** The players whose private notes say they're civilians. */
-async function civilians(players: Page[]): Promise<Page[]> {
-  const found: Page[] = [];
-  for (const page of players) {
-    await page.getByRole("tab", { name: "Private notes" }).click();
-    const notes = await page.getByRole("tabpanel").innerText();
-    await page.getByRole("tab", { name: "Tests" }).click();
-    if (notes.includes("You're a civilian")) found.push(page);
-  }
-  return found;
-}
-
-const editorText = (page: Page) =>
-  page.locator(".code-window .cm-content").evaluate((box) => {
-    // CodeMirror keeps each line in its own element
-    return [...box.querySelectorAll(".cm-line")].map((line) => line.textContent).join("\n");
-  });
 
 test("the coding screen, with an opened task", async ({ browser }) => {
   const players = await startMatch(browser, { round: 600 }, 5);
@@ -176,22 +99,6 @@ test("refreshing keeps code, but never brings back code after time is up", async
   await expect(ann.locator(".code-window .cm-content")).toContainText("only in the browser");
   await expect(ann.locator(".code-window .cm-content")).not.toContainText("never sent");
 });
-
-const phase = (page: Page, name: string) =>
-  expect(page.locator(".match-top h1")).toHaveText(name, { timeout: 60_000 });
-
-/** Nothing sticks out of the page sideways. */
-async function expectNoSpill(page: Page) {
-  for (const width of [1366, 1000, 800, 600]) {
-    await page.setViewportSize({ width, height: 650 });
-    const [wide, room] = await page.evaluate(() => [
-      document.documentElement.scrollWidth,
-      document.documentElement.clientWidth,
-    ]);
-    expect(wide, `at ${width}px wide`).toBeLessThanOrEqual(room ?? 0);
-  }
-  await page.setViewportSize({ width: 1366, height: 650 });
-}
 
 test("standups, voting, and being voted out", async ({ browser }) => {
   const players = await startMatch(browser, { round: 12, standup: 30, repair: 12 }, 6);
@@ -276,7 +183,8 @@ test("an early final vote, after someone leaves in round 1", async ({ browser })
   await leaver.goto("about:blank"); // Closes their connection, but they can still come back
   await expect(one.locator(".match-top")).toContainText("Reconnecting...");
   await phase(one, "Final vote");
-  await expect(one.locator(".notice")).toContainText("This vote decides the match");
+  await expect(one.locator(".notice").last()).toContainText("This vote decides the match");
+  await expect(one.locator(".pm-comment")).toContainText("the pointing part of the meeting");
   await expect(one.locator(".card .score")).toHaveCount(4);
   await expect(one.locator(".details .editor")).toHaveCount(0);
   await expect(one.getByRole("button", { name: /^Vote for/ })).toHaveCount(2);
@@ -346,7 +254,8 @@ test("four players finish a whole match and ship it", async ({ browser }) => {
   await phase(ann, "Results");
   await expect(ann.locator(".orders li")).toHaveCount(20);
   await ann.screenshot({ path: "test-results/results-orders.png" });
-  await expect(ann.getByRole("heading", { name: "Shipped it!" })).toBeVisible();
+  // The 20 orders take 5 seconds to appear
+  await expect(ann.getByRole("heading", { name: "Shipped it!" })).toBeVisible({ timeout: 15_000 });
   await expect(ann.locator(".winner")).toContainText("20 of 20 orders passed");
   await expect(ann.locator(".orders .verdict")).toHaveText(Array(20).fill("Passed"));
   await expect(ann.locator(".finished-tasks > li")).toHaveCount(4);

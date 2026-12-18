@@ -1,23 +1,23 @@
+import { COMPANY_NAMES } from "./_Company";
 import { MatchTop, type MatchProps } from "./_Match";
 import { Window } from "./_parts";
 
 /** Before round 1: what's happening, and your secret role. */
 export function Briefing(props: MatchProps) {
+  const { match } = props;
   return (
     <main className="match">
       <MatchTop {...props} />
       <div className="two-windows briefing">
-        <Window title="Welcome, interns">
+        <Window title={`Welcome to ${COMPANY_NAMES[match.company]}`}>
           <div className="stack">
-            <p>
-              You're building one small system together. Each of you writes one function for it.
-            </p>
-            <p>Your task appears when round 1 starts.</p>
+            {match.pm && <p className="pm-text">{match.pm.said.text}</p>}
+            <p className="quiet">Your task appears when round 1 starts.</p>
           </div>
         </Window>
         <Window title="Only you can see this">
           <div className="stack">
-            <RoleNotes role={props.match.role} />
+            <RoleNotes role={match.role} />
             <p>Don't share your screen.</p>
           </div>
         </Window>
@@ -33,7 +33,10 @@ export function RoleNotes({ role }: { role: MatchProps["match"]["role"] }) {
       <p>
         <strong>You're the imposter.</strong> Make the finished system fail without getting caught.
       </p>
-      <p>Keep your own code looking believable. If too many orders fail at the end, you win.</p>
+      <p>
+        Keep your own code looking believable. Your private notes will show your next rule early,
+        and in round 3 they let you secretly change one line of someone's code.
+      </p>
     </>
   ) : (
     <>

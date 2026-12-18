@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 
 /** A box with a title bar. */
 export function Window({ title, children }: { title: string; children: ReactNode }) {
@@ -15,6 +15,32 @@ export function Window({ title, children }: { title: string; children: ReactNode
 /** Use `main` for the one main action on a screen. */
 export function Button({ main, ...rest }: ComponentProps<"button"> & { main?: boolean }) {
   return <button type="button" className={main ? "main" : undefined} {...rest} />;
+}
+
+/** Copies text, and says whether that worked. */
+export function CopyButton({ text }: { text: string }) {
+  const [result, setResult] = useState<"Copied" | "Couldn't copy" | null>(null);
+
+  useEffect(() => {
+    if (!result) return;
+    const timer = setTimeout(() => setResult(null), 2000);
+    return () => clearTimeout(timer);
+  }, [result]);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setResult("Copied");
+    } catch {
+      setResult("Couldn't copy");
+    }
+  }
+
+  return (
+    <Button onClick={() => void copy()} aria-live="polite">
+      {result ?? "Copy"}
+    </Button>
+  );
 }
 
 /** Something went wrong. Goes beside whatever caused it. */

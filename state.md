@@ -10,10 +10,10 @@
 
 | | |
 |---|---|
-| **Stage** | Real players can play a whole Geronimos match in the browser. The server also has sabotage, imwong and the PM, but no screens show them yet |
+| **Stage** | Real players can play a whole match in the browser, with sabotage, imwong, the PM and all three company themes. Every company still uses the Geronimos tasks |
 | **Coding allowed?** | **Yes.** Approved by the user on 2026-12-17 |
-| **Next ticket** | 08 or 09. They can run at the same time |
-| **Last updated** | 2026-12-18, session `2026-12-18-sabotage` |
+| **Next ticket** | 09 |
+| **Last updated** | 2026-12-19, session `2026-12-18-sabotage-screens` |
 
 ## Tickets
 
@@ -26,7 +26,7 @@
 | [05 Finish a match](docs/tickets/05-finish-a-match-backend.md) | Backend | 04 | DONE | `2026-12-17-finish-a-match` | 344 tests and all checks pass. A whole match with real code takes about 14 seconds on a fake clock |
 | [06 Play a match](docs/tickets/06-play-a-match-frontend.md) | Frontend | 03, 05 | DONE | `2026-12-17-play-a-match` | 70 quick tests and 10 real browser tests pass. The user approved the screens |
 | [07 Sabotage and jokes](docs/tickets/07-sabotage-and-jokes-backend.md) | Backend | 05 | DONE | `2026-12-18-sabotage` | 402 tests and all checks pass. Of 1,000 imwong answers, all passed both visible tests and 16.3% were correct |
-| [08 Sabotage and jokes](docs/tickets/08-sabotage-and-jokes-frontend.md) | Frontend | 06, 07 | TODO | | |
+| [08 Sabotage and jokes](docs/tickets/08-sabotage-and-jokes-frontend.md) | Frontend | 06, 07 | DONE | `2026-12-18-sabotage-screens` | 88 quick tests and 14 real browser tests pass. The user approved the themes |
 | [09 More companies](docs/tickets/09-more-companies-backend.md) | Backend | 07 | TODO | | |
 | [10 Go online](docs/tickets/10-go-online.md) | Hosting | 08, 09, servers and domain | TODO | | |
 
@@ -112,7 +112,6 @@ Add bugs here with the task they belong to, and remove them once fixed.
 
 - **Backend, found in ticket 06:** an opened task doesn't say whose it was, so until a standup shows it, its tab just says "An opened task". Adding the owner's `player_id` to `TaskView` would fix it.
 - **Backend, found in ticket 06:** `player_status` doesn't say when someone disconnected, and the browser isn't told the 2-minute limit, so others see "Reconnecting..." without the countdown from doc 05.
-- **Ticket 08:** `npm run check` fails until `npm run contract` is run, because ticket 07 added messages to the contract.
 - **Ticket 09:** until then, mvideo, blaute and random all play as Geronimos. `match.company` still gives the name that was picked.
 
 ## Commands
@@ -182,7 +181,7 @@ Check everything (formatting, linting, types, contract and quick tests):
 npm run check
 ```
 
-Play through it in real browsers, which takes about 8 minutes. Needs Chrome and Docker, and starts its own servers:
+Play through it in real browsers, which takes about 15 minutes. Needs Chrome and Docker, and starts its own servers:
 
 ```powershell
 npm run e2e
@@ -213,6 +212,13 @@ Newest first. Keep each entry to about 5 lines.
 - Left to do:
 - Next agent should know:
 ```
+
+### 2026-12-18-sabotage-screens
+- Did: ticket 08. The PM's box and standup comments, the imwong button and tab, the imposter's tools in Private notes, the results reveal, and the three themes and logos. Added "Company themes" to doc 11.
+- Checked: every criterion. The user approved the themes on 2026-12-19, after asking for the company name beside the logo. At each company, real browsers checked that the layout is the same in every theme, all text has enough contrast, and the victim's screen shows nothing but the changed line.
+- Left to do: nothing in this ticket. Nothing is committed yet.
+- Next agent should know: colours are variables at the top of `_styles.css`. Any new colour needs a value that works in every theme, and `expectGoodThemes` in `e2e/sabotage.spec.ts` catches faint text. A refusal says what it was `about`, so it shows in the right tab.
+- For ticket 09: nothing in the frontend depends on the company's tasks, only its name.
 
 ### 2026-12-18-sabotage
 - Did: ticket 07. The `imwong` and `pm` modules, the early twist, the secret edit and the moved deadline. Added `LINE_CHANGED` and `secret_edit_tools` to doc 03, and imwong's chat lines to doc 09.

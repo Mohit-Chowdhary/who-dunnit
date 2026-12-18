@@ -3,6 +3,7 @@ import type { Game, InRoom, MatchState, Phase } from "../client";
 import type { Codes, Person } from "../editor";
 import { Briefing } from "./_Briefing";
 import { Coding } from "./_Coding";
+import { Logo } from "./_Company";
 import { Problem } from "./_parts";
 import { Picture } from "./_Picture";
 import { choosePictures } from "./_pictures";
@@ -106,6 +107,7 @@ export function MatchTop({
         </p>
       )}
       <header className="top-bar match-top">
+        <Logo company={match.company} />
         <div className="phase">
           <h1 className="label">{PHASE_NAMES[match.phase]}</h1>
           {AFTER_VOTE.includes(match.phase) && match.votedOut !== undefined && (

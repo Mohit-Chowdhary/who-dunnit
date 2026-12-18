@@ -14,6 +14,8 @@ import { Button, Window } from "./_parts";
 export function App({ game, codes }: { game: Game; codes: Codes }) {
   const state = useSyncExternalStore(game.subscribe, game.current);
   const path = pathFor(state);
+  // Company colours are only for the match. Everything else is neutral
+  const company = state.page === "room" ? state.match?.company : undefined;
 
   // The server decides which page you belong on, so the address follows it
   useEffect(() => {
@@ -27,7 +29,7 @@ export function App({ game, codes }: { game: Game; codes: Codes }) {
           <p>Who Dunnit needs a keyboard and some space. Please open it on a computer.</p>
         </Window>
       </div>
-      <div className="app">
+      <div className="app" data-company={company}>
         <Page game={game} codes={codes} state={state} />
       </div>
     </>

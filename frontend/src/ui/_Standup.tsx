@@ -4,6 +4,7 @@ import { CodeView } from "../editor";
 import { MatchTop, type MatchProps } from "./_Match";
 import { Button, Problem } from "./_parts";
 import { Picture } from "./_Picture";
+import { PmComment } from "./_Pm";
 import { clock } from "./_time";
 
 const LAST_CHANCE = 10; // Seconds left when the timer turns red
@@ -27,6 +28,7 @@ export function Standup(props: MatchProps) {
     <main className="match standup">
       <MatchTop {...props} hideTimer />
       <BigTimer phase={match.phase} left={left} total={lengthOf(props)} voting={voting && !amOut} />
+      <PmComment match={match} />
       {early && (
         <p className="notice">
           Too many players have left to finish the project. This vote decides the match: if the

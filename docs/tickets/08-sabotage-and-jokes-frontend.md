@@ -24,14 +24,14 @@ Players can see and use everything from ticket 07: the imposter's tools, the win
 
 ## Acceptance criteria
 
-- [ ] The imposter can see their next twist and make the secret edit, and the victim sees no alert
-- [ ] Someone glancing at the screen can't easily tell who the imposter is, following the approved design spec
-- [ ] The imwong button appears at the right time, and its code can be copied
-- [ ] PM callouts never cover the editor or steal typing focus
-- [ ] All three company themes use the exact colours in doc 05, and switching company never changes the layout
-- [ ] Text is readable in every theme
-- [ ] The user approved screenshots of each theme against the references
-- [ ] No emojis
+- [x] The imposter can see their next twist and make the secret edit, and the victim sees no alert
+- [x] Someone glancing at the screen can't easily tell who the imposter is, following the approved design spec
+- [x] The imwong button appears at the right time, and its code can be copied
+- [x] PM callouts never cover the editor or steal typing focus
+- [x] All three company themes use the exact colours in doc 05, and switching company never changes the layout
+- [x] Text is readable in every theme
+- [x] The user approved screenshots of each theme against the references
+- [x] No emojis
 
 ## Not in this ticket
 

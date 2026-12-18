@@ -1,0 +1,11 @@
+create an implementation plan for this project and a state.md file that acts as a ledger/tracker for agents working in different chat sessions. state.md will be the first file any new agent reads before implementation
+
+1. Every ticket must be a vertical slice, not a horizontal slice.
+2. Every ticket can be implemented by a fresh new agent.
+3. Build a few, but deep modules with small interfaces.
+4. Don't have frontend & backend in the same ticket. Keep them in different tickets.
+5. Always use the reference images & design spec whenever implementing frontend.
+6. Include blockers that needs to be completed before every ticket. Mention spec files an agent needs to read before implementing that ticket.
+7. Start the project with scaffolding and defining project structure cleanly to enforce clean code practices.
+8. Define acceptance criteria for each ticket.
+9.Create as few tickets as possible given these constraints

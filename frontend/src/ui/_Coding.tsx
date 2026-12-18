@@ -3,9 +3,12 @@ import type { Task, TestRun } from "../client";
 import { Editor, useSaveStatus, type Codes } from "../editor";
 import { RoleNotes } from "./_Briefing";
 import { FailedIcon, LockIcon, PassedIcon, RunIcon } from "./_icons";
+import { AskImwong, ImwongNotes } from "./_Imwong";
 import { MatchTop, type MatchProps } from "./_Match";
 import { Button, Problem } from "./_parts";
 import { Picture } from "./_Picture";
+import { PmBox } from "./_Pm";
+import { ImposterNotes } from "./_Sabotage";
 
 /** Rounds and repair: requirements on the left, code and tests on the right. */
 export function Coding(props: MatchProps) {
@@ -21,7 +24,7 @@ export function Coding(props: MatchProps) {
   ];
   const [chosen, setChosen] = useState<string | null>(null);
   const task = tasks.find((t) => t.name === chosen) ?? tasks[0];
-  const [notesOpen, setNotesOpen] = useState(false);
+  const [panel, setPanel] = useState<PanelName>("tests");
 
   if (!task) {
     return (
@@ -34,6 +37,9 @@ export function Coding(props: MatchProps) {
   const editable = task.editable && !timeUp && !out;
   const opened = task !== match.task;
   const owner = match.owners[task.name];
+  const { imwong } = match;
+  const panels: PanelName[] = ["tests", "notes", ...(imwong.unlocked ? ["imwong" as const] : [])];
+  const refused = state.refusal && panelFor(state.refusal.about) === panel ? state.refusal : null;
 
   return (
     <main className="match coding">
@@ -49,9 +55,7 @@ export function Coding(props: MatchProps) {
             )}
             <Requirements task={task} round={match.phase} />
           </Panel>
-          <Panel title="From the PM" className="pm-box">
-            <p className="quiet">Nothing from the PM yet.</p>
-          </Panel>
+          <PmBox match={match} />
         </div>
 
         <div className="doing">
@@ -93,64 +97,91 @@ export function Coding(props: MatchProps) {
           <section className="window test-window" aria-label="Tests and notes">
             <header className="tab-bar">
               <div role="tablist" aria-label="Tests and notes" className="tabs">
-                <button
-                  type="button"
-                  role="tab"
-                  onKeyDown={arrowKeys}
-                  id="tests-tab"
-                  aria-controls="tests-panel"
-                  aria-selected={!notesOpen}
-                  tabIndex={notesOpen ? -1 : 0}
-                  onClick={() => setNotesOpen(false)}
-                >
-                  Tests
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  onKeyDown={arrowKeys}
-                  id="notes-tab"
-                  aria-controls="notes-panel"
-                  aria-selected={notesOpen}
-                  tabIndex={notesOpen ? 0 : -1}
-                  onClick={() => setNotesOpen(true)}
-                >
-                  Private notes
-                </button>
+                {panels.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    role="tab"
+                    onKeyDown={arrowKeys}
+                    id={`${name}-tab`}
+                    aria-controls={`${name}-panel`}
+                    aria-selected={name === panel}
+                    tabIndex={name === panel ? 0 : -1}
+                    onClick={() => setPanel(name)}
+                  >
+                    {PANELS[name]}
+                  </button>
+                ))}
               </div>
+              {editable && (imwong.canAsk || imwong.asking) && (
+                <AskImwong
+                  asking={imwong.asking}
+                  onAsk={() => {
+                    setPanel("imwong");
+                    game.askImwong(task.name);
+                  }}
+                />
+              )}
               <Button
                 main
                 disabled={!editable || match.tests?.running === true}
-                onClick={() => game.runTests(task.name)}
+                onClick={() => {
+                  setPanel("tests");
+                  game.runTests(task.name);
+                }}
                 aria-describedby={editable ? undefined : "why-no-run"}
               >
                 <RunIcon /> {match.tests?.running ? "Running..." : "Run"}
               </Button>
             </header>
-            {notesOpen ? (
-              <div className="panel" role="tabpanel" id="notes-panel" aria-labelledby="notes-tab">
-                <RoleNotes role={match.role} />
-              </div>
-            ) : (
-              <div className="panel" role="tabpanel" id="tests-panel" aria-labelledby="tests-tab">
-                {!editable && (
-                  <p id="why-no-run" className="quiet">
-                    {out
-                      ? "You're out, so you can only watch."
-                      : timeUp
-                        ? "Time is up. Your code is being tested."
-                        : "You can't change this task now."}
-                  </p>
-                )}
-                {state.refusal && <Problem>{state.refusal.message}</Problem>}
-                <Tests task={task} run={match.tests?.task === task.name ? match.tests : null} />
-              </div>
-            )}
+            <div
+              key={panel}
+              className="panel"
+              role="tabpanel"
+              id={`${panel}-panel`}
+              aria-labelledby={`${panel}-tab`}
+            >
+              {refused && <Problem>{refused.message}</Problem>}
+              {panel === "tests" && (
+                <>
+                  {!editable && (
+                    <p id="why-no-run" className="quiet">
+                      {out
+                        ? "You're out, so you can only watch."
+                        : timeUp
+                          ? "Time is up. Your code is being tested."
+                          : "You can't change this task now."}
+                    </p>
+                  )}
+                  <Tests task={task} run={match.tests?.task === task.name ? match.tests : null} />
+                </>
+              )}
+              {panel === "notes" && (
+                <>
+                  {match.role === "imposter" && !out && <ImposterNotes {...props} />}
+                  <RoleNotes role={match.role} />
+                </>
+              )}
+              {panel === "imwong" && <ImwongNotes imwong={imwong} />}
+            </div>
           </section>
         </div>
       </div>
     </main>
   );
+}
+
+type PanelName = "tests" | "notes" | "imwong";
+const PANELS: Record<PanelName, string> = {
+  tests: "Tests",
+  notes: "Private notes",
+  imwong: "imwong",
+};
+
+/** Where to show a refusal, so it's beside whatever caused it. */
+function panelFor(about: NonNullable<MatchProps["state"]["refusal"]>["about"]): PanelName {
+  if (about === "secret_edit") return "notes";
+  return about === "imwong" ? "imwong" : "tests";
 }
 
 function Panel({

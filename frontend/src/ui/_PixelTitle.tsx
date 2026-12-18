@@ -39,6 +39,7 @@ function draw(canvas: HTMLCanvasElement, text: string) {
   canvas.width = Math.ceil(widths.reduce((total, width) => total + width, 4)); // Also clears it
   canvas.style.width = `${canvas.width * ENLARGED}px`;
   pen.font = FONT;
+  pen.fillStyle = getComputedStyle(canvas).color;
   pen.scale(NARROWER, 1);
   let x = 2;
   letters.forEach((letter, i) => {

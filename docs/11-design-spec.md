@@ -44,6 +44,26 @@ These are for the home page and lobby. During a match, company colours from `05-
 | Windows | White `#FFFFFF` | Black |
 | Lines | Black `#000000` | White |
 
+### Company themes
+
+The colours come from "Themes" in `05-screens.md`. This is where each one goes. Anything not listed stays as above. Themes may only change colours, never sizes or spacing.
+
+| | Geronimos | mvideo | blaute |
+|---|---|---|---|
+| Background | Blue | `#1A1A1A` | Parchment |
+| Windows | White | Cards | White |
+| Title bars | Red, with a black label | Black, with a green label | Parchment, with an orange label |
+| Chosen tab | Black | Green | Orange |
+| Main button | Blue | Green | Orange |
+| New rules, your vote, PM messages | Yellow | Green | Orange |
+| Lines | Black | Borders | Stone grey |
+
+- mvideo and blaute use their one bright colour sparingly, so the main button stands out from the bar it sits on.
+- Text on blaute's orange is black, because white is too faint at these sizes.
+- blaute's round timer is parchment, because orange looks too much like the red of the last seconds.
+- Warnings, "Passed" and "Failed" keep the same colours in every theme.
+- Each logo is a 42px square at the left of the top bar, with the company's name beside it. Below 1000px wide, only the logo shows.
+
 **The code editor is always dark**, in every theme, so it looks like a real coding screen. Everything around it stays light.
 
 | In the editor | Colour |
@@ -132,7 +152,9 @@ Two columns, like LeetCode. The left is about a third of the width.
 +----------------+---------------------------------+
 ```
 
-- **The PM's box is always there**, even when empty, and has room for the longest message. Messages never cover or move the code. A new one flashes the box yellow twice, then stays until the next one.
+- **The PM's box is always there**, even when empty, and has room for the longest message. Messages never cover or move the code. A new one flashes the box twice, then stays until the next one. A passing joke shows there for 12 seconds, then the last message comes back.
+- **imwong's button** appears between the tabs and Run, so nothing else moves. One click asks about the open task and opens the imwong tab.
+- **The imposter's tools** are at the top of Private notes, in plain text and small controls. Until that tab is opened, the imposter's screen is exactly the same as anyone else's. For the secret edit, choosing a line turns it into a text box in place.
 - If the requirements get long, their own box scrolls.
 - Line numbers are down the left of the code, and the current line is highlighted.
 - On a 1366x768 laptop, the editor shows at least 12 lines and the page itself never scrolls.
@@ -142,10 +164,11 @@ Two columns, like LeetCode. The left is about a third of the width.
 - One large card per player with their picture, name, score and a Vote button, plus a Skip card of the same size.
 - Your choice gets a thick yellow frame and the words "Your vote". You can change it until time is up.
 - Standup 1 looks the same, without vote buttons.
+- If the PM has a comment, it's a coloured strip under the timer.
 - Where code is shown, clicking a card opens that player's code below.
 
 ### Results
-Orders appear one at a time as "Passed" or "Failed", with an icon. Then the winner in large title lettering, the PM's ending, and the reveal.
+Orders appear one at a time as "Passed" or "Failed", with an icon. Then one window with the winner in large title lettering and the PM's ending, followed by the reveal.
 
 ### Messages and errors
 Errors appear beside whatever caused them, in plain words, with a red bar and an icon. Reconnecting shows a bar across the top.

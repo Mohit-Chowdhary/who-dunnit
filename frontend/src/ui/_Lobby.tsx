@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Game, InRoom, Refusal } from "../client";
 import { HowToPlay } from "./_HowToPlay";
-import { Button, Problem, Window } from "./_parts";
+import { Button, Problem, Window, CopyButton } from "./_parts";
 import { Picture } from "./_Picture";
 import { choosePictures } from "./_pictures";
 import { SettingsList } from "./_SettingsList";
@@ -89,32 +89,13 @@ export function Lobby({ game, state }: { game: Game; state: InRoom }) {
 }
 
 function RoomCode({ code }: { code: string }) {
-  const [result, setResult] = useState<"Copied" | "Couldn't copy" | null>(null);
-
-  useEffect(() => {
-    if (!result) return;
-    const timer = setTimeout(() => setResult(null), 2000);
-    return () => clearTimeout(timer);
-  }, [result]);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(code);
-      setResult("Copied");
-    } catch {
-      setResult("Couldn't copy");
-    }
-  }
-
   return (
     <div className="split room-code">
       <div>
         <p className="label">Room code</p>
         <p className="code">{code}</p>
       </div>
-      <Button onClick={() => void copy()} aria-live="polite">
-        {result ?? "Copy"}
-      </Button>
+      <CopyButton text={code} />
     </div>
   );
 }

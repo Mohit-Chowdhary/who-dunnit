@@ -143,7 +143,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "ROOM_NOT_FOUND" | "ROOM_FULL" | "NAME_TAKEN" | "ALREADY_IN_ROOM" | "NOT_IN_ROOM" | "MATCH_STARTED" | "NOT_HOST" | "BAD_PLAYER_COUNT" | "TOO_FAST" | "BAD_INPUT" | "WRONG_SITE" | "NOT_NOW" | "CODE_TOO_LONG";
+        ErrorCode: "ROOM_NOT_FOUND" | "ROOM_FULL" | "NAME_TAKEN" | "ALREADY_IN_ROOM" | "NOT_IN_ROOM" | "MATCH_STARTED" | "NOT_HOST" | "BAD_PLAYER_COUNT" | "TOO_FAST" | "BAD_INPUT" | "WRONG_SITE" | "NOT_NOW" | "CODE_TOO_LONG" | "LINE_CHANGED";
         /** ErrorResponse */
         ErrorResponse: {
             error: components["schemas"]["ErrorCode"];
@@ -314,6 +314,42 @@ export interface components {
             type: "game_over";
             result: components["schemas"]["ResultView"];
         };
+        /** ImwongAnswer */
+        ImwongAnswer: {
+            /** Task */
+            task: string;
+            /** Message */
+            message: string;
+            /** Code */
+            code: string;
+        };
+        /** ImwongAnswered */
+        ImwongAnswered: {
+            /**
+             * Type
+             * @default imwong_answer
+             * @constant
+             */
+            type: "imwong_answer";
+            answer: components["schemas"]["ImwongAnswer"];
+        };
+        /** ImwongUnlocked */
+        ImwongUnlocked: {
+            /**
+             * Type
+             * @default imwong_unlocked
+             * @constant
+             */
+            type: "imwong_unlocked";
+        };
+        /** ImwongView */
+        ImwongView: {
+            /** Unlocked */
+            unlocked: boolean;
+            /** Can Ask */
+            can_ask: boolean;
+            answer: components["schemas"]["ImwongAnswer"] | null;
+        };
         /**
          * MatchView
          * @description Everything one player may know about the match right now.
@@ -342,6 +378,12 @@ export interface components {
             standup: components["schemas"]["StandupView"] | null;
             my_vote: components["schemas"]["MyVote"] | null;
             result: components["schemas"]["ResultView"] | null;
+            pm: components["schemas"]["PmSaid"] | null;
+            imwong: components["schemas"]["ImwongView"];
+            /** Next Twist */
+            next_twist: string | null;
+            /** Secret Edit Until */
+            secret_edit_until: number | null;
         };
         /**
          * MyVote
@@ -386,6 +428,31 @@ export interface components {
              */
             status: "connected" | "reconnecting" | "removed" | "voted_out";
         };
+        /**
+         * PmMessage
+         * @description The PM says something to you. A callout is a passing joke, so it doesn't replace `said`.
+         */
+        PmMessage: {
+            /**
+             * Type
+             * @default pm_message
+             * @constant
+             */
+            type: "pm_message";
+            said: components["schemas"]["PmSaid"];
+            /** Callout */
+            callout: boolean;
+        };
+        /**
+         * PmSaid
+         * @description What the PM says. `text` can have more than one line.
+         */
+        PmSaid: {
+            /** Text */
+            text: string;
+            /** Rule */
+            rule: string | null;
+        };
         /** Range */
         Range: {
             /** Low */
@@ -413,6 +480,9 @@ export interface components {
             orders_to_win: number;
             /** Tasks */
             tasks: components["schemas"]["FinishedTask"][];
+            secret_edit: components["schemas"]["SecretEditMade"] | null;
+            /** Ending */
+            ending: string;
         };
         /**
          * RoomUpdated
@@ -426,6 +496,36 @@ export interface components {
              */
             type: "room_updated";
             room: components["schemas"]["RoomView"];
+        };
+        /**
+         * SecretEditMade
+         * @description What the imposter secretly changed, shown once the match is over.
+         */
+        SecretEditMade: {
+            /** Player Id */
+            player_id: string;
+            /** Task */
+            task: string;
+            /** Line */
+            line: number;
+            /** Old Text */
+            old_text: string;
+            /** New Text */
+            new_text: string;
+        };
+        /**
+         * SecretEditTools
+         * @description Imposter only: until when you can use the secret edit. Null once you've used it.
+         */
+        SecretEditTools: {
+            /**
+             * Type
+             * @default secret_edit_tools
+             * @constant
+             */
+            type: "secret_edit_tools";
+            /** Until */
+            until: number | null;
         };
         /** StandupData */
         StandupData: {
@@ -464,8 +564,26 @@ export interface components {
             match: components["schemas"]["MatchView"] | null;
         };
         /**
+         * TargetCode
+         * @description Imposter only: the code you asked to see, as plain text.
+         */
+        TargetCode: {
+            /**
+             * Type
+             * @default target_code
+             * @constant
+             */
+            type: "target_code";
+            /** Player Id */
+            player_id: string;
+            /** Task */
+            task: string;
+            /** Code */
+            code: string;
+        };
+        /**
          * TaskEdited
-         * @description Someone else's edit to an opened task, as a Yjs update in base64.
+         * @description An edit to a task you can see that you didn't make, as a Yjs update in base64.
          */
         TaskEdited: {
             /**
@@ -589,6 +707,22 @@ export interface components {
             repair: components["schemas"]["Range"];
         };
         /**
+         * TwistPeek
+         * @description Imposter only: the next rule for your own task, one round early.
+         */
+        TwistPeek: {
+            /**
+             * Type
+             * @default twist_peek
+             * @constant
+             */
+            type: "twist_peek";
+            /** Task */
+            task: string;
+            /** Rule */
+            rule: string;
+        };
+        /**
          * VisibleTest
          * @description A test as text, such as `order_cost(11, 2)` and `20`.
          */
@@ -640,6 +774,19 @@ export interface components {
             task: components["schemas"]["TaskView"];
         };
         /**
+         * AskImwong
+         * @description Ask imwong about a task you may edit. You get one answer in each round and in repair.
+         */
+        AskImwong: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "ask_imwong";
+            /** Task */
+            task: string;
+        };
+        /**
          * Cursor
          * @description Where your cursor is in an opened task, counted in characters as JavaScript does.
          *
@@ -672,6 +819,27 @@ export interface components {
             task: string;
         };
         /**
+         * SecretEdit
+         * @description The imposter replaces one line of a player's private code. Works once.
+         *
+         *     Lines are counted from 1 and split at "\n". Refused if the line isn't `old_text` any more.
+         */
+        SecretEdit: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "secret_edit";
+            /** Target */
+            target: string;
+            /** Line */
+            line: number;
+            /** Old Text */
+            old_text: string;
+            /** New Text */
+            new_text: string;
+        };
+        /**
          * TaskEdit
          * @description An edit to code you may change, as a Yjs update in base64.
          */
@@ -690,6 +858,19 @@ export interface components {
             update: string;
         };
         /**
+         * ViewTarget
+         * @description The imposter reads a player's private code, before using the secret edit on it.
+         */
+        ViewTarget: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "view_target";
+            /** Target */
+            target: string;
+        };
+        /**
          * Vote
          * @description Vote a player out, or skip with null. Replaces your earlier vote.
          */
@@ -703,9 +884,9 @@ export interface components {
             target: string | null;
         };
         /** @description Everything the server sends over the WebSocket. Check `type`. */
-        ServerMessage: components["schemas"]["StateSync"] | components["schemas"]["RoomUpdated"] | components["schemas"]["ErrorMessage"] | components["schemas"]["PhaseChanged"] | components["schemas"]["PlayerStatusChanged"] | components["schemas"]["YourRole"] | components["schemas"]["YourTask"] | components["schemas"]["TaskOpened"] | components["schemas"]["TaskEdited"] | components["schemas"]["CursorMoved"] | components["schemas"]["CodeSaved"] | components["schemas"]["TestResult"] | components["schemas"]["StandupData"] | components["schemas"]["VoteResult"] | components["schemas"]["GameOver"];
+        ServerMessage: components["schemas"]["StateSync"] | components["schemas"]["RoomUpdated"] | components["schemas"]["ErrorMessage"] | components["schemas"]["PhaseChanged"] | components["schemas"]["PlayerStatusChanged"] | components["schemas"]["YourRole"] | components["schemas"]["YourTask"] | components["schemas"]["TaskOpened"] | components["schemas"]["TaskEdited"] | components["schemas"]["CursorMoved"] | components["schemas"]["CodeSaved"] | components["schemas"]["TestResult"] | components["schemas"]["PmMessage"] | components["schemas"]["ImwongUnlocked"] | components["schemas"]["ImwongAnswered"] | components["schemas"]["TwistPeek"] | components["schemas"]["SecretEditTools"] | components["schemas"]["TargetCode"] | components["schemas"]["StandupData"] | components["schemas"]["VoteResult"] | components["schemas"]["GameOver"];
         /** @description Everything a player can send over the WebSocket. */
-        PlayerMessage: components["schemas"]["TaskEdit"] | components["schemas"]["RunTests"] | components["schemas"]["Cursor"] | components["schemas"]["Vote"];
+        PlayerMessage: components["schemas"]["TaskEdit"] | components["schemas"]["RunTests"] | components["schemas"]["Cursor"] | components["schemas"]["Vote"] | components["schemas"]["AskImwong"] | components["schemas"]["ViewTarget"] | components["schemas"]["SecretEdit"];
     };
     responses: never;
     parameters: never;

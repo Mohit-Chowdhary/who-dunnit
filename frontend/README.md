@@ -8,7 +8,7 @@ src/
   editor/   the code editor, live cursors and autosave
   ui/       pages, panels and themes
 e2e/        tests that play in several real browsers against the real server
-            quick_server.py is that server, but the host may pick very short timers
+            quick_server.py is that server, but the host may pick very short timers and the PM jokes more
 ```
 
 - **Import rule:** other folders may only import from a module's `index.ts`. Files starting with `_` are private, and the check command enforces this.

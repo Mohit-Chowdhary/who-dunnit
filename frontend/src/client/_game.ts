@@ -13,6 +13,9 @@ export type Task = Schemas["TaskView"];
 export type TestOutcome = Schemas["TestOutcome"];
 export type TaskScore = Schemas["TaskScore"];
 export type Result = Schemas["ResultView"];
+export type PmSaid = Schemas["PmSaid"];
+/** Another player's private code, as the imposter last saw it. */
+export type TargetCode = Omit<Schemas["TargetCode"], "type">;
 /** Messages about code, which the editor handles. */
 export type CodeMessage =
   Schemas["TaskEdited"] | Schemas["CodeSaved"] | Schemas["CursorMoved"] | Schemas["ErrorMessage"];
@@ -44,7 +47,29 @@ export interface MatchState {
   votedOut: string | null | undefined;
   tests: TestRun | null;
   result: Result | null;
+  /** The last thing the PM said. `phase` is null if it was before this page loaded. */
+  pm: { said: PmSaid; phase: Phase | null } | null;
+  /** A passing joke from the PM in this round. */
+  callout: string | null;
+  imwong: Imwong;
+  /** Imposter only: the next rule for your own task. */
+  nextTwist: string | null;
+  /** Imposter only: when the secret edit closes, in the server's clock. Null if you can't use it. */
+  secretEditUntil: number | null;
+  /** Imposter only: your secret edit has just worked. */
+  secretEditDone: boolean;
+  /** Imposter only. */
+  target: TargetCode | null;
 }
+
+export interface Imwong extends Omit<Schemas["ImwongView"], "can_ask"> {
+  canAsk: boolean;
+  /** You've asked, and the answer is on its way. */
+  asking: boolean;
+}
+
+/** Things you can ask for in a match that the server may refuse. */
+type Asked = "vote" | "tests" | "imwong" | "secret_edit";
 
 /** Why an action didn't work. `message` can be shown to the player. */
 export interface Refusal {
@@ -64,8 +89,8 @@ export interface InRoom {
   online: boolean;
   /** Null in the lobby. */
   match: MatchState | null;
-  /** Something you did in the match that the server refused. */
-  refusal: Refusal | null;
+  /** Something you did in the match that the server refused, and what it was about. */
+  refusal: (Refusal & { about: Asked | null }) | null;
 }
 
 export type GameState =
@@ -77,6 +102,7 @@ export type GameState =
   | { page: "elsewhere" };
 
 const STANDUPS: Phase[] = ["standup_1", "standup_2", "final_standup", "early_final_vote"];
+const CODING: Phase[] = ["round_1", "round_2", "round_3", "repair"];
 const CLOSED_BY_OTHER_TAB = 4001;
 const NOT_IN_ROOM = 4002;
 const RETRY_AFTER = [500, 1000, 2000, 4000]; // Milliseconds. Stays at the last one
@@ -106,6 +132,8 @@ export class Game {
   #unsaved = 0;
   /** What your vote was before the last one you sent in this phase, in case it's refused. */
   #voteBefore: { target: string | null | undefined } | null = null;
+  /** What you last asked for, until the server answers. */
+  #asked: Asked | null = null;
   #codeListeners = new Set<(message: CodeMessage) => void>();
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -170,13 +198,32 @@ export class Game {
     const before = this.#state.page === "room" ? this.#state.match?.myVote : undefined;
     if (!this.#send({ type: "vote", target })) return;
     this.#voteBefore = { target: before };
+    this.#asked = "vote";
     this.#changeMatch({ myVote: target }, { refusal: null });
   }
 
   runTests(task: string): void {
-    if (this.#send({ type: "run_tests", task })) {
+    if (this.#request("tests", { type: "run_tests", task })) {
       this.#changeMatch({ tests: { task, running: true } });
     }
+  }
+
+  /** Ask imwong about a task you can edit. */
+  askImwong(task: string): void {
+    const imwong = this.#state.page === "room" ? this.#state.match?.imwong : undefined;
+    if (imwong && this.#request("imwong", { type: "ask_imwong", task })) {
+      this.#changeMatch({ imwong: { ...imwong, asking: true } });
+    }
+  }
+
+  /** Imposter only: look at a player's private code. Look again to see newer code. */
+  viewTarget(target: string): void {
+    this.#request("secret_edit", { type: "view_target", target });
+  }
+
+  /** Imposter only: replace one line, counted from 1, of a player's private code. Works once. */
+  editSecretly(target: string, line: number, old_text: string, new_text: string): void {
+    this.#request("secret_edit", { type: "secret_edit", target, line, old_text, new_text });
   }
 
   /** Hear about code: edits by others, saves, cursors and refusals. */
@@ -293,6 +340,14 @@ export class Game {
     return true;
   }
 
+  /** Send something the server may refuse, and stop showing the last refusal. */
+  #request(about: Asked, message: Schemas["PlayerMessage"]): boolean {
+    if (!this.#send(message)) return false;
+    this.#asked = about;
+    this.#show({ refusal: null });
+    return true;
+  }
+
   #changeMatch(changes: Partial<MatchState>, others: Partial<InRoom> = {}): void {
     if (this.#state.page !== "room" || !this.#state.match) return;
     this.#show({ ...others, match: { ...this.#state.match, ...changes } });
@@ -333,8 +388,24 @@ export class Game {
             votedOut: match?.votedOut,
             tests: match?.tests && match.phase === view.phase ? match.tests : null,
             result: view.result,
+            pm: view.pm && {
+              said: view.pm,
+              phase: match?.pm?.said.text === view.pm.text ? match.pm.phase : null,
+            },
+            callout: match?.phase === view.phase ? match.callout : null,
+            imwong: {
+              unlocked: view.imwong.unlocked,
+              canAsk: view.imwong.can_ask,
+              answer: view.imwong.answer,
+              asking: false,
+            },
+            nextTwist: view.next_twist,
+            secretEditUntil: view.secret_edit_until,
+            secretEditDone: match?.phase === view.phase && match.secretEditDone,
+            target: view.secret_edit_until === null ? null : (match?.target ?? null),
           },
         };
+        this.#asked = null;
         this.#show();
         return;
       }
@@ -358,12 +429,23 @@ export class Game {
         if (message.error !== "CODE_TOO_LONG") {
           // The last edits before time ran out can be refused after a standup has started
           if (match && STANDUPS.includes(match.phase) && !this.#voteBefore) return;
-          const refusal = { code: message.error, message: message.message };
+          const about = this.#asked;
+          const refusal = { code: message.error, message: message.message, about };
+          this.#asked = null;
+          if (!match) {
+            this.#show({ refusal });
+            return;
+          }
           // A refused test run isn't running any more, and a refused vote doesn't count
-          const tests = match?.tests?.running ? null : match?.tests;
-          const myVote = this.#voteBefore ? this.#voteBefore.target : match?.myVote;
-          if (match) this.#changeMatch({ tests, myVote }, { refusal });
-          else this.#show({ refusal });
+          const stopped = match.tests?.running && (about === "tests" || about === null);
+          const tests = stopped ? null : match.tests;
+          const myVote = this.#voteBefore ? this.#voteBefore.target : match.myVote;
+          const imwong = { ...match.imwong, asking: false };
+          this.#changeMatch({ tests, myVote, imwong }, { refusal });
+          // They typed on that line, so show what it says now
+          if (message.error === "LINE_CHANGED" && match.target) {
+            this.#send({ type: "view_target", target: match.target.player_id });
+          }
         }
         return;
       case "task_edit":
@@ -376,7 +458,11 @@ export class Game {
     switch (message.type) {
       case "phase_changed": {
         const same = message.phase === match.phase;
-        if (!same) this.#voteBefore = null;
+        if (!same) {
+          this.#voteBefore = null;
+          this.#asked = null;
+        }
+        const coding = CODING.includes(message.phase);
         this.#room = this.#room && { ...this.#room, phase: message.phase };
         this.#changeMatch(
           same
@@ -387,6 +473,14 @@ export class Game {
                 myVote: undefined,
                 tests: null,
                 scores: null,
+                callout: null,
+                // One answer from imwong each round, and the last answer stays
+                imwong: { ...match.imwong, canAsk: match.imwong.unlocked && coding, asking: false },
+                // Each round sends its own
+                nextTwist: coding ? null : match.nextTwist,
+                secretEditUntil: null,
+                secretEditDone: false,
+                target: null,
               },
           same ? {} : { refusal: null },
         );
@@ -407,7 +501,39 @@ export class Game {
         });
         return;
       }
+      case "pm_message":
+        this.#changeMatch(
+          message.callout
+            ? { callout: message.said.text }
+            : { pm: { said: message.said, phase: match.phase } },
+        );
+        return;
+      case "imwong_unlocked":
+        this.#changeMatch({ imwong: { ...match.imwong, unlocked: true, canAsk: true } });
+        return;
+      case "imwong_answer":
+        this.#answered("imwong");
+        this.#changeMatch({
+          imwong: { unlocked: true, canAsk: false, asking: false, answer: message.answer },
+        });
+        return;
+      case "twist_peek":
+        this.#changeMatch({ nextTwist: message.rule });
+        return;
+      case "secret_edit_tools": {
+        const done = message.until === null;
+        if (done) this.#answered("secret_edit");
+        this.#changeMatch({ secretEditUntil: message.until, secretEditDone: done, target: null });
+        return;
+      }
+      case "target_code": {
+        this.#answered("secret_edit");
+        const { player_id, task, code } = message;
+        this.#changeMatch({ target: { player_id, task, code } });
+        return;
+      }
       case "test_result":
+        this.#answered("tests");
         this.#changeMatch({
           tests: {
             task: message.task,
@@ -433,6 +559,10 @@ export class Game {
         });
         return;
     }
+  }
+
+  #answered(about: Asked): void {
+    if (this.#asked === about) this.#asked = null;
   }
 
   #lost(code: number): void {

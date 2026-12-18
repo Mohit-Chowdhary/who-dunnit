@@ -65,6 +65,9 @@ function Ending({ game, state, people, pictures, result }: MatchProps & { result
           <div className="winner">
             <PixelTitle text={result.winner === "imposter" ? "Imposters win" : "Shipped it!"} />
             <p role="status">{explain(result)}</p>
+            <p className="pm-text">
+              <span className="tag">The PM</span> {result.ending}
+            </p>
             <Button main onClick={() => void game.leave().then(setRefusal)}>
               Leave
             </Button>
@@ -84,6 +87,7 @@ function Ending({ game, state, people, pictures, result }: MatchProps & { result
                 </div>
               </div>
             </Window>
+            <SecretEditReveal result={result} nameOf={nameOf} />
             {result.tasks.length > 0 && (
               <Window title="Everything the PM asked for">
                 <ul className="finished-tasks">
@@ -109,6 +113,36 @@ function Ending({ game, state, people, pictures, result }: MatchProps & { result
         </>
       )}
     </>
+  );
+}
+
+function SecretEditReveal({
+  result: { secret_edit: edit },
+  nameOf,
+}: {
+  result: Result;
+  nameOf: (id: string) => string;
+}) {
+  return (
+    <Window title="The secret edit">
+      {edit ? (
+        <div className="stack">
+          <p>
+            Line {edit.line} of {nameOf(edit.player_id)}'s {edit.task}.py was changed.
+          </p>
+          <div>
+            <p className="label">Before</p>
+            <pre className="printed">{edit.old_text || "(empty line)"}</pre>
+          </div>
+          <div>
+            <p className="label">After</p>
+            <pre className="printed">{edit.new_text || "(empty line)"}</pre>
+          </div>
+        </div>
+      ) : (
+        <p>The imposter never used it.</p>
+      )}
+    </Window>
   );
 }
 

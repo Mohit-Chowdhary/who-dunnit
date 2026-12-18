@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { ErrorCode, Game, GameState, InRoom, Refusal, Result } from "../client";
+import type { ErrorCode, Game, GameState, InRoom, MatchState, Refusal, Result } from "../client";
 import type { Codes } from "../editor";
 import { App } from ".";
 
@@ -48,11 +48,20 @@ const actions = {
   start: vi.fn<Game["start"]>(),
   changeSettings: vi.fn<Game["changeSettings"]>(),
   takeOver: vi.fn<Game["takeOver"]>(),
+  askImwong: vi.fn<Game["askImwong"]>(),
+  viewTarget: vi.fn<Game["viewTarget"]>(),
+  editSecretly: vi.fn<Game["editSecretly"]>(),
 };
 
 function show(state: GameState) {
   const game = { ...actions, current: () => state, subscribe: () => () => undefined };
-  render(<App game={game as unknown as Game} codes={{} as Codes} />);
+  const codes = {
+    subscribe: () => () => undefined,
+    doc: () => null,
+    status: () => ({ saved: true }),
+    cursors: () => [],
+  };
+  return render(<App game={game as unknown as Game} codes={codes as unknown as Codes} />);
 }
 const home: GameState = { page: "home", notice: null };
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
@@ -63,7 +72,13 @@ beforeEach(() => {
     value: { load: () => new Promise(() => undefined) },
   });
   HTMLCanvasElement.prototype.getContext = () => null;
-  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+  }));
   for (const action of Object.values(actions)) action.mockReset().mockResolvedValue(null as never);
 });
 afterEach(() => {
@@ -85,6 +100,7 @@ const REFUSALS: Record<ErrorCode, string> = {
   WRONG_SITE: "That request came from another website.",
   NOT_NOW: "Code can't be changed or tested right now.",
   CODE_TOO_LONG: "Code can be at most 8 KB.",
+  LINE_CHANGED: "That line has just been changed.",
 };
 
 test.each(Object.entries(REFUSALS))("joining shows a message for %s", async (code, message) => {
@@ -169,21 +185,34 @@ test.each([
   expect(words).not.toMatch(/imwong|chatbot|\bAI\b|secret|edit|hidden|twist/i);
 });
 
+const quietMatch: MatchState = {
+  phase: "round_3",
+  endsAt: null,
+  company: "geronimos",
+  role: "civilian",
+  task: null,
+  openedTasks: [],
+  scores: null,
+  owners: {},
+  myVote: undefined,
+  votedOut: undefined,
+  tests: null,
+  result: null,
+  pm: null,
+  callout: null,
+  imwong: { unlocked: false, canAsk: false, asking: false, answer: null },
+  nextTwist: null,
+  secretEditUntil: null,
+  secretEditDone: false,
+  target: null,
+};
+
 const results = (changes: Partial<Result>): InRoom => ({
   ...lobby,
   room: { ...lobby.room, phase: "results" },
   match: {
+    ...quietMatch,
     phase: "results",
-    endsAt: null,
-    company: "geronimos",
-    role: "civilian",
-    task: null,
-    openedTasks: [],
-    scores: null,
-    owners: {},
-    myVote: undefined,
-    votedOut: undefined,
-    tests: null,
     result: {
       winner: "imposter",
       reason: "system_tests",
@@ -191,6 +220,8 @@ const results = (changes: Partial<Result>): InRoom => ({
       orders: null,
       orders_to_win: 16,
       tasks: [],
+      secret_edit: null,
+      ending: "Our flower has wilted.",
       ...changes,
     },
   },
@@ -219,4 +250,152 @@ test("orders appear one at a time, and the winner only after them", () => {
   expect(screen.getByRole("heading", { name: "Imposters win" })).toBeTruthy();
   expect(screen.getByText("2 of 3 orders passed. The team needed 16.")).toBeTruthy();
   vi.useRealTimers();
+});
+
+const coding = (changes: Partial<MatchState> = {}, room: Partial<InRoom> = {}): InRoom => ({
+  ...lobby,
+  ...room,
+  room: { ...lobby.room, phase: "round_3" },
+  match: {
+    ...quietMatch,
+    endsAt: Date.now() / 1000 + 200,
+    task: {
+      name: "deliver",
+      requirements: ["Deliver it."],
+      starter_code: "",
+      tests: [],
+      code: "",
+      editable: true,
+    },
+    ...changes,
+  },
+});
+const openNotes = () => userEvent.click(screen.getByRole("tab", { name: "Private notes" }));
+const tools = (changes: Partial<MatchState> = {}) =>
+  coding({ role: "imposter", secretEditUntil: Date.now() / 1000 + 90, ...changes });
+
+test("the results reveal the secret edit and the PM's ending", () => {
+  const edit = { player_id: "p3", task: "deliver", line: 4, old_text: "x += 1", new_text: "" };
+  show(results({ secret_edit: edit, ending: "First.\nSecond." }));
+  expect(screen.getByText(/First\.\s+Second\./)).toBeTruthy();
+  const reveal = screen.getByRole("region", { name: "The secret edit" });
+  expect(reveal.textContent).toContain("Line 4 of Cy's deliver.py");
+  expect(reveal.textContent).toContain("x += 1");
+  expect(reveal.textContent).toContain("(empty line)");
+});
+
+test("until the private notes are opened, the imposter's screen is the same as anyone's", () => {
+  const html = (state: InRoom) => {
+    const { container } = show(state);
+    const seen = container.innerHTML;
+    cleanup();
+    return seen;
+  };
+  const civilian = html(coding());
+  expect(html(tools())).toBe(civilian);
+  expect(html(coding({ role: "imposter", nextTwist: "Add 2." }))).toBe(civilian);
+});
+
+test("the imposter sees their next rule in the private notes", async () => {
+  show(coding({ phase: "round_2", role: "imposter", nextTwist: "Add 2 on Mondays." }));
+  expect(screen.queryByText(/Mondays/)).toBeNull();
+  await openNotes();
+  expect(screen.getByRole("tabpanel").textContent).toContain("Add 2 on Mondays.");
+});
+
+test("the secret edit: choose a player, choose a line, type the replacement", async () => {
+  const room: InRoom = tools();
+  const players = lobby.room.players.map((player, i) =>
+    i === 3 ? { ...player, status: "voted_out" as const } : player,
+  );
+  show({ ...room, room: { ...room.room, players } });
+  await openNotes();
+  const names = [...screen.getByLabelText<HTMLSelectElement>("Player").options].map((o) => o.text);
+  expect(names).toEqual(["Choose a player", "Bo", "Cy"]); // Not yourself, or anyone who's out
+  await userEvent.selectOptions(screen.getByLabelText("Player"), "Bo");
+  expect(actions.viewTarget).toHaveBeenCalledWith("p2");
+  cleanup();
+
+  show(tools({ target: { player_id: "p2", task: "price", code: "def price():\n    return 1\n" } }));
+  await openNotes();
+  await userEvent.click(button("Line 2: return 1"));
+  const box = screen.getByLabelText<HTMLInputElement>("New line 2");
+  expect(box.value).toBe("    return 1"); // Keeps the indentation
+  expect(document.activeElement).toBe(box);
+  expect(button("Change").disabled).toBe(true);
+  await userEvent.type(box, "x".repeat(80));
+  expect(button("Change").disabled).toBe(true); // Too long
+  fireEvent.change(box, { target: { value: "    return 2" } });
+  await userEvent.click(button("Change"));
+  expect(actions.editSecretly).toHaveBeenCalledWith("p2", 2, "    return 1", "    return 2");
+});
+
+test.each([
+  ["once its time is up", tools({ secretEditUntil: Date.now() / 1000 - 1 })],
+  ["for a civilian", coding()],
+])("there is no secret edit %s", async (_, state) => {
+  show(state);
+  await openNotes();
+  expect(screen.queryByLabelText("Player")).toBeNull();
+});
+
+test("a secret edit's refusal only shows in the private notes", async () => {
+  const refusal = { code: "LINE_CHANGED", message: "It changed.", about: "secret_edit" } as const;
+  show({ ...tools(), refusal });
+  expect(screen.queryByRole("alert")).toBeNull();
+  await openNotes();
+  expect(screen.getByRole("alert").textContent).toBe("It changed.");
+});
+
+test("imwong appears once unlocked, and its code can be copied", async () => {
+  show(coding());
+  expect(screen.queryByRole("button", { name: /imwong/ })).toBeNull();
+  expect(screen.queryByRole("tab", { name: "imwong" })).toBeNull();
+  cleanup();
+
+  const imwong = { unlocked: true, canAsk: true, asking: false, answer: null };
+  show(coding({ imwong }));
+  await userEvent.click(button("Ask imwong. Stuck? Try me"));
+  expect(actions.askImwong).toHaveBeenCalledWith("deliver");
+  cleanup();
+
+  const copied = vi.fn(() => Promise.resolve());
+  const answer = { task: "deliver", message: "Copy, paste, promotion.", code: "print(1)" };
+  show(coding({ imwong: { ...imwong, canAsk: false, answer } }));
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: copied },
+  });
+  expect(screen.queryByRole("button", { name: /Ask imwong/ })).toBeNull();
+  await userEvent.click(screen.getByRole("tab", { name: "imwong" }));
+  expect(screen.getByText(/Copy, paste, promotion/)).toBeTruthy();
+  await userEvent.click(button("Copy"));
+  expect(copied).toHaveBeenCalledWith("print(1)");
+  await screen.findByRole("button", { name: "Copied" });
+});
+
+test("a PM joke passes, then their last message comes back", () => {
+  vi.useFakeTimers();
+  show(
+    coding({
+      pm: { said: { text: "Surprise!", rule: "Add 1." }, phase: "round_3" },
+      callout: "IPO: I Prompt Only.",
+    }),
+  );
+  const box = screen.getByRole("region", { name: "From the PM" });
+  expect(box.textContent).toContain("I Prompt Only");
+  act(() => void vi.advanceTimersByTime(12_000));
+  expect(box.textContent).not.toContain("I Prompt Only");
+  expect(box.textContent).toContain("New rule: Add 1.");
+  vi.useRealTimers();
+});
+
+test.each([
+  ["a comment from this standup", "standup_2", null, true],
+  ["nothing old", "round_2", null, false],
+  ["nothing that may be old after a refresh", null, null, false],
+] as const)("standups show %s", (_, phase, rule, shown) => {
+  const pm = { said: { text: "Is it meant to do that?", rule }, phase };
+  show(coding({ phase: "standup_2", scores: [], pm }));
+  expect(screen.queryByText("Is it meant to do that?") !== null).toBe(shown);
 });

@@ -31,6 +31,24 @@ export function LockIcon() {
   );
 }
 
+/** imwong's face, from docs/ui-references/icons/imwong.png. */
+export function ImwongIcon({ winks }: { winks: boolean }) {
+  return (
+    <svg {...shared} viewBox="0 0 48 48" className={`imwong-icon${winks ? " winks" : ""}`}>
+      <path d="M12 0h2v7h-2zm6 0h3v7h-3zm9 0h3v7h-3zm7 0h2v7h-2zM12 41h2v7h-2zm6 0h3v7h-3zm9 0h3v7h-3zm7 0h2v7h-2z" />
+      <path d="M9 7h30v2H9zm0 32h30v2H9zM7 9h2v30H7zm32 0h2v30h-2z" />
+      <path d="M0 13h7v2H0zm0 5h7v3H0zm0 9h7v3H0zm0 7h7v2H0zm41-21h7v2h-7zm0 5h7v3h-7zm0 9h7v3h-7zm0 7h7v2h-7z" />
+      <path d="M14 15h2v2h-2zm18 0h2v2h-2zm-9 0h2v3h-2z" />
+      <path className="face" d={`${FACE}${LEFT_EYE}M27 23h3v3h-3z`} />
+      <path className="wink" d={`${FACE}${LEFT_EYE}M26 25h6v1h-6z`} />
+    </svg>
+  );
+}
+
+// Drawn with holes for the eyes and mouth
+const FACE = "M16 18h16v3h2v10h-2v2H16v-2h-2V21h2zM21 27v3h6v-3z";
+const LEFT_EYE = "M18 23h3v3h-3z";
+
 export function RunIcon() {
   return (
     <svg {...shared}>
