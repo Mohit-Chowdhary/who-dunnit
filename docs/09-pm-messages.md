@@ -157,6 +157,17 @@ The funny line comes first, then the rule in plain words so nobody misreads it.
 - "If you can check it quickly, imwong can write it quickly. That's maths. Probably."
 - "Less thinking, more accepting. We have an IPO to get to."
 
+## imwong's answers
+
+imwong says one of these with its code, whether or not the code is right.
+
+- "Done. I skipped the testing, because I was right."
+- "Here is the perfect solution. You're welcome."
+- "I solved this before you finished asking."
+- "This code is 100% correct, and 40% faster than something slower."
+- "I have read every book about this. Copy, paste, promotion."
+- "Easy one. Senior engineers hate how good this is."
+
 ## More IPO jokes for blaute
 
 Casual callouts from the PM while people are coding. One pops up at a random moment in round 1 or 3, as a small message that doesn't cover the editor.

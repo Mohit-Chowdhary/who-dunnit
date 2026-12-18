@@ -38,17 +38,30 @@ class TaskContent:
 
     @property
     def starter_code(self) -> str:
+        return f"{self.opening}    # Your code here\n    pass\n"
+
+    @property
+    def opening(self) -> str:
+        """The constants and the `def` line that every version of the function starts with."""
         constants = f"{self.task.constants}\n\n" if self.task.constants else ""
-        parameters = ", ".join(self.task.parameters)
-        return f"{constants}def {self.name}({parameters}):\n    # Your code here\n    pass\n"
+        return f"{constants}def {self.name}({', '.join(self.task.parameters)}):\n"
 
     def requirements(self, round_number: int) -> list[str]:
         """Every rule players have been told by this round."""
         rules = [self.task.rule, *(twist.rule for twist in self.twists)][:round_number]
         return [*rules, BOTH_RULES] if len(rules) == 3 else rules
 
+    def new_rule(self, round_number: int) -> str:
+        """The rule that arrives in round 2 or 3."""
+        return self.twists[round_number - 2].rule
+
     def visible_tests(self, round_number: int) -> list[Test]:
         return [t for t in self.tests if t.kind == VISIBLE_KIND[round_number]][:VISIBLE_TESTS]
+
+    def passable_tests(self, round_number: int) -> list[Test]:
+        """Every test that correct code could pass by this round, hidden ones included."""
+        kinds = [VISIBLE_KIND[n] for n in range(1, round_number + 1)]
+        return [test for test in self.tests if test.kind in kinds]
 
     def solve(self, inputs: Inputs, twists: Collection[int] = (1, 2)) -> Value:
         """The correct answer when only these twists apply. Dropped tasks have no twists."""

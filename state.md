@@ -10,10 +10,10 @@
 
 | | |
 |---|---|
-| **Stage** | Scripted players can finish a whole Geronimos match, from lobby to results. There are no screens for it yet |
+| **Stage** | Real players can play a whole Geronimos match in the browser. The server also has sabotage, imwong and the PM, but no screens show them yet |
 | **Coding allowed?** | **Yes.** Approved by the user on 2026-12-17 |
-| **Next ticket** | 06 or 07. They can run at the same time |
-| **Last updated** | 2026-12-17, session `2026-12-17-finish-a-match` |
+| **Next ticket** | 08 or 09. They can run at the same time |
+| **Last updated** | 2026-12-18, session `2026-12-18-sabotage` |
 
 ## Tickets
 
@@ -24,8 +24,8 @@
 | [03 Lobby](docs/tickets/03-lobby-frontend.md) | Frontend | 02, UI references | DONE | `2026-12-17-design` | 48 quick tests and 4 real browser tests pass. The user approved the pages |
 | [04 Code a task](docs/tickets/04-code-a-task-backend.md) | Backend | 02 | DONE | `2026-12-17-code-a-task` | 190 tests and all checks pass. 3,000 matches checked, slowest created in 6.8 seconds. Scoring 6 players took 0.8 seconds |
 | [05 Finish a match](docs/tickets/05-finish-a-match-backend.md) | Backend | 04 | DONE | `2026-12-17-finish-a-match` | 344 tests and all checks pass. A whole match with real code takes about 14 seconds on a fake clock |
-| [06 Play a match](docs/tickets/06-play-a-match-frontend.md) | Frontend | 03, 05 | TODO | | |
-| [07 Sabotage and jokes](docs/tickets/07-sabotage-and-jokes-backend.md) | Backend | 05 | TODO | | |
+| [06 Play a match](docs/tickets/06-play-a-match-frontend.md) | Frontend | 03, 05 | DONE | `2026-12-17-play-a-match` | 70 quick tests and 10 real browser tests pass. The user approved the screens |
+| [07 Sabotage and jokes](docs/tickets/07-sabotage-and-jokes-backend.md) | Backend | 05 | DONE | `2026-12-18-sabotage` | 402 tests and all checks pass. Of 1,000 imwong answers, all passed both visible tests and 16.3% were correct |
 | [08 Sabotage and jokes](docs/tickets/08-sabotage-and-jokes-frontend.md) | Frontend | 06, 07 | TODO | | |
 | [09 More companies](docs/tickets/09-more-companies-backend.md) | Backend | 07 | TODO | | |
 | [10 Go online](docs/tickets/10-go-online.md) | Hosting | 08, 09, servers and domain | TODO | | |
@@ -74,6 +74,7 @@ Newest first. The docs hold the full rules.
 
 | Date | Decision |
 |---|---|
+| 2026-12-17 | The browser's backup of code is kept in localStorage, not IndexedDB, which lost the last letters typed before a refresh. See doc 04 |
 | 2026-12-17 | Not voting isn't a skip, and you can't vote for yourself. See doc 01 |
 | 2026-12-17 | Nobody is removed after the final vote, including during repair. See doc 01 |
 | 2026-12-17 | Round 1 only ends early when too few players remain. See doc 01 |
@@ -109,7 +110,9 @@ Newest first. The docs hold the full rules.
 
 Add bugs here with the task they belong to, and remove them once fixed.
 
-- **Frontend, ticket 06:** `npm run check` fails because the contract file has new match messages. Run `npm run contract`, then fix any types. The website itself still works.
+- **Backend, found in ticket 06:** an opened task doesn't say whose it was, so until a standup shows it, its tab just says "An opened task". Adding the owner's `player_id` to `TaskView` would fix it.
+- **Backend, found in ticket 06:** `player_status` doesn't say when someone disconnected, and the browser isn't told the 2-minute limit, so others see "Reconnecting..." without the countdown from doc 05.
+- **Ticket 08:** `npm run check` fails until `npm run contract` is run, because ticket 07 added messages to the contract.
 - **Ticket 09:** until then, mvideo, blaute and random all play as Geronimos. `match.company` still gives the name that was picked.
 
 ## Commands
@@ -179,7 +182,7 @@ Check everything (formatting, linting, types, contract and quick tests):
 npm run check
 ```
 
-Play through it in real browsers. Needs Chrome, and starts its own servers:
+Play through it in real browsers, which takes about 8 minutes. Needs Chrome and Docker, and starts its own servers:
 
 ```powershell
 npm run e2e
@@ -210,6 +213,20 @@ Newest first. Keep each entry to about 5 lines.
 - Left to do:
 - Next agent should know:
 ```
+
+### 2026-12-18-sabotage
+- Did: ticket 07. The `imwong` and `pm` modules, the early twist, the secret edit and the moved deadline. Added `LINE_CHANGED` and `secret_edit_tools` to doc 03, and imwong's chat lines to doc 09.
+- Checked: every criterion. 28 deliberate bugs: 27 were caught, after closing one gap in the tests. The last one showed a line that did nothing, so it was removed.
+- Left to do: nothing in this ticket. Nothing is committed yet.
+- For ticket 08: `state_sync` has the PM's last message, imwong's latest answer, `next_twist` and `secret_edit_until`, so a refresh loses nothing. `pm_message`, `ending` and the HR joke can have a line break in them. The secret edit reaches the victim as a normal `task_edit`. The twist message is sent when the next round starts, not during the standup.
+- For ticket 09: add each company's imwong templates to `TEMPLATES` in `imwong/_answer.py`, by the twist's `name`. Until then those tasks would crash when someone asks imwong. The PM already has every company's jokes.
+
+### 2026-12-17-play-a-match
+- Did: ticket 06. The `editor` module, match state in `client`, and every screen from briefing to results. Updated doc 04 and the frontend README.
+- Checked: every criterion. 4 browsers finished a match with real code, voted someone out, repaired their task and passed 20 of 20 orders.
+- Left to do: nothing in this ticket. The user approved every screen on 2026-12-18. Nothing is committed yet.
+- For ticket 08: the briefing text in `_Briefing.tsx` is a stand-in for the PM's. The PM's box, his ending and the secret edit in the reveal are still missing. Private notes is where the next twist goes.
+- Next agent should know: after `/start` the server sends no `state_sync`, so the browser reconnects once to get one. `e2e/quick_server.py` is the real server, but the host may pick very short timers.
 
 ### 2026-12-17-finish-a-match
 - Did: ticket 05. Every phase, voting, opened tasks, repair, system tests, leaving and cleanup. Updated docs 01 and 03.

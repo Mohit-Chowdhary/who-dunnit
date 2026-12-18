@@ -77,7 +77,34 @@ class Vote(BaseModel):
     target: str | None
 
 
-Action = TaskEdit | RunTests | Cursor | Vote
+class AskImwong(BaseModel):
+    """Ask imwong about a task you may edit. You get one answer in each round and in repair."""
+
+    type: Literal["ask_imwong"]
+    task: str
+
+
+class ViewTarget(BaseModel):
+    """The imposter reads a player's private code, before using the secret edit on it."""
+
+    type: Literal["view_target"]
+    target: str
+
+
+class SecretEdit(BaseModel):
+    """The imposter replaces one line of a player's private code. Works once.
+
+    Lines are counted from 1 and split at "\\n". Refused if the line isn't `old_text` any more.
+    """
+
+    type: Literal["secret_edit"]
+    target: str
+    line: int
+    old_text: str
+    new_text: str
+
+
+Action = TaskEdit | RunTests | Cursor | Vote | AskImwong | ViewTarget | SecretEdit
 
 
 # Sent to players
@@ -144,6 +171,16 @@ class FinishedTask(_Sent):
     requirements: list[str]
 
 
+class SecretEditMade(_Sent):
+    """What the imposter secretly changed, shown once the match is over."""
+
+    player_id: str  # The victim
+    task: str
+    line: int
+    old_text: str
+    new_text: str
+
+
 class ResultView(_Sent):
     winner: Winner
     reason: Reason
@@ -151,6 +188,27 @@ class ResultView(_Sent):
     orders: list[bool] | None  # Which system tests passed. None if they never ran
     orders_to_win: int
     tasks: list[FinishedTask]  # Empty if the match never reached round 1
+    secret_edit: SecretEditMade | None  # None if the imposter never used it
+    ending: str  # From the PM. Can have more than one line
+
+
+class PmSaid(_Sent):
+    """What the PM says. `text` can have more than one line."""
+
+    text: str
+    rule: str | None  # Your task's new rule in plain words, when there is one
+
+
+class ImwongAnswer(_Sent):
+    task: str
+    message: str
+    code: str  # The whole function, ready to copy
+
+
+class ImwongView(_Sent):
+    unlocked: bool
+    can_ask: bool  # Whether you have an answer left in this phase
+    answer: ImwongAnswer | None  # Your latest one
 
 
 class MatchView(_Sent):
@@ -165,6 +223,10 @@ class MatchView(_Sent):
     standup: StandupView | None  # None outside standups and the early final vote
     my_vote: MyVote | None  # None if you haven't voted in this standup
     result: ResultView | None  # None until the results
+    pm: PmSaid | None  # The last thing the PM told you, apart from callouts
+    imwong: ImwongView
+    next_twist: str | None  # Imposter only: the next rule for your own task
+    secret_edit_until: float | None  # Imposter only: Unix seconds. None if you can't use it
 
 
 class PhaseChanged(_Sent):
@@ -195,7 +257,7 @@ class TaskOpened(_Sent):
 
 
 class TaskEdited(_Sent):
-    """Someone else's edit to an opened task, as a Yjs update in base64."""
+    """An edit to a task you can see that you didn't make, as a Yjs update in base64."""
 
     type: Literal["task_edit"] = "task_edit"
     task: str
@@ -238,6 +300,47 @@ class TestResult(_Sent):
     printed: str
 
 
+class PmMessage(_Sent):
+    """The PM says something to you. A callout is a passing joke, so it doesn't replace `said`."""
+
+    type: Literal["pm_message"] = "pm_message"
+    said: PmSaid
+    callout: bool
+
+
+class ImwongUnlocked(_Sent):
+    type: Literal["imwong_unlocked"] = "imwong_unlocked"
+
+
+class ImwongAnswered(_Sent):
+    type: Literal["imwong_answer"] = "imwong_answer"
+    answer: ImwongAnswer
+
+
+class TwistPeek(_Sent):
+    """Imposter only: the next rule for your own task, one round early."""
+
+    type: Literal["twist_peek"] = "twist_peek"
+    task: str
+    rule: str
+
+
+class SecretEditTools(_Sent):
+    """Imposter only: until when you can use the secret edit. Null once you've used it."""
+
+    type: Literal["secret_edit_tools"] = "secret_edit_tools"
+    until: float | None  # Unix seconds
+
+
+class TargetCode(_Sent):
+    """Imposter only: the code you asked to see, as plain text."""
+
+    type: Literal["target_code"] = "target_code"
+    player_id: str
+    task: str
+    code: str
+
+
 class StandupData(_Sent):
     type: Literal["standup_data"] = "standup_data"
     standup: StandupView
@@ -265,6 +368,12 @@ MatchMessage = (
     | CursorMoved
     | CodeSaved
     | TestResult
+    | PmMessage
+    | ImwongUnlocked
+    | ImwongAnswered
+    | TwistPeek
+    | SecretEditTools
+    | TargetCode
     | StandupData
     | VoteResult
     | GameOver

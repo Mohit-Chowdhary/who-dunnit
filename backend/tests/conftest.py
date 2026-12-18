@@ -7,6 +7,7 @@ from app.config import Config, MatchRules
 from app.packs import CompanyName, MatchContent, create_match
 from app.sandbox import Sandbox
 from tests.fake_sandbox import FakeSandbox, connected
+from tests.match_table import content_for
 from tests.scripted_players import FakeClock, running_server
 
 from sandbox.tests.running_service import SECRET, running_sandbox
@@ -56,3 +57,13 @@ def real_address(clock: FakeClock, sandbox_address: str, created: Created) -> It
     sandbox = Sandbox(Config().sandbox, url=sandbox_address, secret=SECRET)
     with running_server(clock=clock, sandbox=sandbox) as address:
         yield address
+
+
+@pytest.fixture
+def quick_creation(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every match with the same number of players has the same tasks."""
+
+    def ready(company: CompanyName, players: int, seed: int, rules: MatchRules) -> MatchContent:
+        return content_for(players)
+
+    monkeypatch.setattr("app.match._match.create_match", ready)

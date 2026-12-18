@@ -12,7 +12,7 @@ from app.packs._content import (
     is_correct,
 )
 from app.packs._create import create_match
-from app.packs._pack import Value
+from app.packs._pack import Twist, Value
 
 __all__ = [
     "CompanyName",
@@ -20,6 +20,7 @@ __all__ = [
     "Order",
     "TaskContent",
     "Test",
+    "Twist",
     "Value",
     "create_match",
     "is_correct",

@@ -30,6 +30,24 @@ class SharedCode:
         """Which edits the server has, in base64."""
         return b64encode(self._doc.get_state()).decode()
 
+    def replace_line(self, line: int, old: str, new: str) -> str:
+        """Change one line, counting from 1, and leave the rest alone. Returns the edit in base64.
+
+        Refused if the line isn't `old` any more.
+        """
+        lines = self.text.split("\n")
+        if not 1 <= line <= len(lines) or lines[line - 1] != old:
+            raise GameError(ErrorCode.LINE_CHANGED, "That line has changed. Look at it again.")
+        changed: Doc[Text] = Doc()
+        changed.apply_update(self._doc.get_update())
+        text = changed.get(TEXT, type=Text)
+        start = len("".join(f"{before}\n" for before in lines[: line - 1]).encode())
+        del text[start : start + len(old.encode())]  # Positions are counted in bytes
+        text.insert(start, new)
+        update = changed.get_update(self._doc.get_state())
+        self.edit(update)
+        return b64encode(update).decode()
+
     def edit(self, update: bytes) -> None:
         """Add an edit, or refuse it and change nothing.
 

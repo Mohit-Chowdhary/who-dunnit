@@ -2,20 +2,26 @@ import logging
 import random
 from base64 import b64encode
 from collections import Counter
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from app.config import Config
 from app.errors import ErrorCode, GameError
+from app.imwong import answer
 from app.match._code import SharedCode
 from app.match._messages import (
     Action,
+    AskImwong,
     CodeSaved,
     Cursor,
     CursorMoved,
     FinishedTask,
     GameOver,
+    ImwongAnswer,
+    ImwongAnswered,
+    ImwongUnlocked,
+    ImwongView,
     MatchMessage,
     MatchPhase,
     MatchView,
@@ -23,13 +29,19 @@ from app.match._messages import (
     PhaseChanged,
     PlayerStatus,
     PlayerStatusChanged,
+    PmMessage,
+    PmSaid,
     Reason,
     ResultView,
     Role,
     RunTests,
+    SecretEdit,
+    SecretEditMade,
+    SecretEditTools,
     Settings,
     StandupData,
     StandupView,
+    TargetCode,
     TaskEdit,
     TaskEdited,
     TaskOpened,
@@ -37,6 +49,8 @@ from app.match._messages import (
     TaskView,
     TestOutcome,
     TestResult,
+    TwistPeek,
+    ViewTarget,
     VisibleTest,
     Vote,
     VoteResult,
@@ -54,6 +68,7 @@ from app.packs import (
     create_match,
     is_correct,
 )
+from app.pm import Moment, Pm
 from app.sandbox import Run, Sandbox
 
 log = logging.getLogger(__name__)
@@ -75,6 +90,7 @@ ROUND: dict[MatchPhase, int] = {
     "results": 3,
 }
 ROUNDS: tuple[MatchPhase, ...] = ("round_1", "round_2", "round_3")
+CODING: tuple[MatchPhase, ...] = (*ROUNDS, "repair")
 CODE_SHOWN: tuple[MatchPhase, ...] = ("standup_2", "final_standup")
 VOTES: tuple[MatchPhase, ...] = (*CODE_SHOWN, "early_final_vote")
 STANDUPS: tuple[MatchPhase, ...] = ("standup_1", *VOTES)
@@ -92,6 +108,7 @@ class _PlayerTask:
     code: SharedCode
     is_open: bool = False
     passed: int = 0  # At the last standup
+    passed_by_now: int = 0  # The same, without any tests for twists that haven't arrived
 
 
 @dataclass
@@ -109,6 +126,9 @@ class _Player:
     out: PlayerStatus | None = None  # Removed or voted out. Never changes back
     last_run: float = float("-inf")
     testing: _TestRun | None = None
+    pm: PmSaid | None = None
+    imwong_used: set[MatchPhase] = field(default_factory=set)
+    imwong: ImwongAnswer | None = None
 
     @property
     def status(self) -> PlayerStatus:
@@ -135,7 +155,8 @@ class _Deciding:
 class _Result:
     winner: Winner
     reason: Reason
-    orders: list[bool] | None = None
+    orders: list[bool] | None
+    ending: str
 
 
 class Match:
@@ -151,14 +172,16 @@ class Match:
         clock: Callable[[], float],
         sandbox: Sandbox,
         settings: Settings,
-        players: Sequence[str],
+        players: Mapping[str, str],
         seed: int,
         send: Callable[[str, MatchMessage], None],
     ) -> None:
+        """`players` gives everyone's nickname by their ID."""
         self._config = config
         self._clock = clock
         self._sandbox = sandbox
         self._settings = settings
+        self._names = dict(players)
         self._players = {player: _Player() for player in players}
         self._send = send
 
@@ -168,17 +191,25 @@ class Match:
         self._creating: Future[MatchContent] = _creators.submit(
             create_match, self._company, len(players), rng.getrandbits(64), config.match
         )
+        self._rng = random.Random(rng.getrandbits(64))  # For imwong and callouts
+        self._pm = Pm(self._company, random.Random(rng.getrandbits(64)), config.pm)
         self._tasks: dict[str, _PlayerTask] = {}  # By owner. Empty until round 1
         self._scoring: _Scoring | None = None
         self._too_few_left = False  # Go to an early final vote after scoring round 1
         self._votes: dict[str, str | None] = {}  # In this standup, by voter. None is a skip
         self._deciding: _Deciding | None = None
         self._result: _Result | None = None
+        self._deadline_cut = False  # The next timer is shorter. Decided at every standup
+        self._halfway_at = float("inf")  # In this phase
+        self._imwong_unlocked = False
+        self._secret_edit: SecretEditMade | None = None
+        self._callout: tuple[float, str] | None = None  # When, and what
         self._phase: MatchPhase = "briefing"
         self._ends_at: float | None = clock() + config.timers.briefing
         for player in self._players:
             self._send(player, YourRole(role=self._role(player)))
         self._announce_phase()
+        self._pm_says("briefing")
 
     @property
     def phase(self) -> MatchPhase:
@@ -209,6 +240,12 @@ class Match:
                 self._move_cursor(player, action)
             case Vote():
                 self._vote(player, action.target)
+            case AskImwong():
+                self._ask_imwong(player, action.task)
+            case ViewTarget():
+                self._view_target(player, action.target)
+            case SecretEdit():
+                self._edit_secretly(player, action)
 
     def move_time_forward(self) -> None:
         """Do whatever is due: remove missing players, change phase, pass on finished test runs.
@@ -216,10 +253,12 @@ class Match:
         Call this often.
         """
         self._remove_missing_players()
+        self._unlock_imwong()
         if self._deciding:
             self._finish_system_tests(self._deciding)
         elif not self._time_is_up():
             self._pass_on_test_results()
+            self._call_out()
         elif self._phase == "briefing":
             if self._creating.done():
                 self._create_tasks(self._creating.result())
@@ -247,6 +286,14 @@ class Match:
             standup=self._standup_view() if self._phase in STANDUPS else None,
             my_vote=MyVote(target=self._votes[player]) if player in self._votes else None,
             result=self._result_view(self._result) if self._result else None,
+            pm=self._players[player].pm,
+            imwong=ImwongView(
+                unlocked=self._imwong_unlocked,
+                can_ask=self._may_ask_imwong(player),
+                answer=self._players[player].imwong,
+            ),
+            next_twist=self._next_twist(player),
+            secret_edit_until=self._halfway_at if self._may_edit_secretly(player) else None,
         )
 
     # Telling players things
@@ -270,6 +317,34 @@ class Match:
         for player in self._present():
             self._send(player, TaskOpened(task=self._task_view(player, task)))
 
+    def _pm_says(self, moment: Moment) -> bool:
+        """Maybe say something to everyone. Returns whether it moves the deadline closer.
+
+        A twist comes with the new rule for each player's own task.
+        """
+        line = self._pm.say(moment)
+        if line is None:
+            return False
+        for player in self._present():
+            rule = None
+            if moment == "twist":
+                rule = self._tasks[player].content.new_rule(ROUND[self._phase])
+            said = PmSaid(text=line.text, rule=rule)
+            self._players[player].pm = said
+            self._send(player, PmMessage(said=said, callout=False))
+        return line.moves_deadline
+
+    def _plan_callout(self, lasts: float) -> None:
+        """Maybe have the PM joke at some moment in this round."""
+        if line := self._pm.say("coding_callout"):
+            self._callout = (self._clock() + self._rng.random() * lasts, line.text)
+
+    def _call_out(self) -> None:
+        if self._callout and self._clock() >= self._callout[0]:
+            said = PmSaid(text=self._callout[1], rule=None)
+            self._callout = None
+            self._tell_everyone(PmMessage(said=said, callout=True))
+
     # Phases
 
     def _time_is_up(self) -> bool:
@@ -278,10 +353,25 @@ class Match:
     def _enter(self, phase: MatchPhase, lasts: float | None) -> None:
         self._phase = phase
         self._ends_at = None if lasts is None else self._clock() + lasts
+        self._halfway_at = self._clock() + (lasts or 0) * self._config.match.halfway
         self._votes.clear()
+        self._callout = None
         self._announce_phase()
         if phase in STANDUPS:
             self._tell_everyone(StandupData(standup=self._standup_view()))
+        if phase == "early_final_vote":
+            self._pm_says("early_vote")
+        elif phase in STANDUPS:
+            self._deadline_cut = self._pm_says(self._how_it_went())
+
+    def _how_it_went(self) -> Moment:
+        """Only counts tests that correct code could pass by now."""
+        passed = sum(task.passed_by_now for task in self._tasks.values())
+        possible = sum(
+            len(task.content.passable_tests(ROUND[self._phase])) for task in self._tasks.values()
+        )
+        is_bad = passed < possible * self._config.pm.bad_results_below
+        return "bad_results" if is_bad else "good_results"
 
     def _create_tasks(self, content: MatchContent) -> None:
         for player, name in zip(self._players, content.played, strict=True):
@@ -291,12 +381,26 @@ class Match:
 
     def _start_coding(self, phase: MatchPhase, lasts: float) -> None:
         """Start a round or repair, and give everyone its tasks."""
+        if self._deadline_cut:
+            lasts *= self._config.match.closer_deadline
         self._enter(phase, lasts)
         for player in self._present():
             if not self._tasks[player].is_open:
                 self._send(player, YourTask(task=self._task_view(player, self._tasks[player])))
         for task in self._opened_tasks():
             self._announce_opened(task)
+
+        if phase == "repair":
+            self._pm_says("repair")
+        elif phase != "round_1":
+            self._pm_says("twist")
+        if phase in ("round_1", "round_3"):
+            self._plan_callout(lasts)
+        if rule := self._next_twist(self._imposter):
+            name = self._tasks[self._imposter].content.name
+            self._send(self._imposter, TwistPeek(task=name, rule=rule))
+        if self._may_edit_secretly(self._imposter):
+            self._send(self._imposter, SecretEditTools(until=self._halfway_at))
 
     def _score_round(self) -> None:
         """Editing is already locked, because time is up. Move on once every score is in."""
@@ -313,8 +417,13 @@ class Match:
                 return
             log.error("Scoring took too long, so unfinished runs count as failed")
         for owner, task in self._tasks.items():
-            run = runs[owner]
-            task.passed = sum(_passes(run.result(), task.content.tests)) if run.done() else 0
+            run, tests = runs[owner], task.content.tests
+            passes = _passes(run.result(), tests) if run.done() else [False] * len(tests)
+            by_now = task.content.passable_tests(ROUND[self._phase])
+            task.passed = sum(passes)
+            task.passed_by_now = sum(
+                passed for passed, test in zip(passes, tests, strict=True) if test in by_now
+            )
             run.cancel()
         self._scoring = None
         if self._too_few_left:
@@ -372,9 +481,19 @@ class Match:
             for run in self._scoring.runs.values():
                 run.cancel()
             self._scoring = None
-        self._result = _Result(winner, reason, orders)
+        self._result = _Result(winner, reason, orders, self._ending(winner))
+        for person in self._players.values():
+            person.pm = None  # The ending takes its place
         self._enter("results", None)
         self._tell_everyone(GameOver(result=self._result_view(self._result)))
+
+    def _ending(self, winner: Winner) -> str:
+        line = self._pm.say("win" if winner == "civilians" else "loss")
+        assert line, "The PM always has an ending"
+        gone = [self._names[p] for p, person in self._players.items() if person.out == "removed"]
+        if winner == "civilians" and gone and (more := self._pm.say("missing_interns")):
+            return f"{line.text}\n{more.text.replace('{names}', _listed(gone))}"
+        return line.text
 
     # People leaving
 
@@ -454,6 +573,90 @@ class Match:
             raise GameError(ErrorCode.BAD_INPUT, "You can't vote for that player.")
         self._votes[player] = target
 
+    # imwong
+
+    def _unlock_imwong(self) -> None:
+        if self._imwong_unlocked or self._phase != "round_2":
+            return
+        if self._clock() >= self._halfway_at:
+            self._imwong_unlocked = True
+            self._tell_everyone(ImwongUnlocked())
+            self._pm_says("imwong")
+
+    def _may_ask_imwong(self, player: str) -> bool:
+        person = self._players[player]
+        return (
+            self._imwong_unlocked
+            and self._phase in CODING
+            and not self._time_is_up()
+            and not person.out
+            and self._phase not in person.imwong_used
+        )
+
+    def _ask_imwong(self, player: str, name: str) -> None:
+        task = self._editable_task(player, name)
+        if not self._imwong_unlocked:
+            raise GameError(ErrorCode.NOT_NOW, "imwong isn't here yet.")
+        if not self._may_ask_imwong(player):
+            raise GameError(ErrorCode.NOT_NOW, "imwong has already answered you this time.")
+        chance = self._config.match.imwong_correct_chance
+        idea = answer(task.content, ROUND[self._phase], self._rng, chance)
+        person = self._players[player]
+        person.imwong_used.add(self._phase)
+        person.imwong = ImwongAnswer(task=name, message=idea.message, code=idea.code)
+        self._send(player, ImwongAnswered(answer=person.imwong))
+
+    # The imposter
+
+    def _next_twist(self, player: str) -> str | None:
+        """The next rule for the imposter's own task, one round before everyone else."""
+        if player != self._imposter or self._players[player].out or player not in self._tasks:
+            return None
+        if self._phase not in ("round_1", "standup_1", "round_2", "standup_2"):
+            return None
+        return self._tasks[player].content.new_rule(ROUND[self._phase] + 1)
+
+    def _may_edit_secretly(self, player: str) -> bool:
+        return (
+            player == self._imposter
+            and not self._players[player].out
+            and self._phase == "round_3"
+            and self._clock() < self._halfway_at
+            and self._secret_edit is None
+        )
+
+    def _victim(self, player: str, target: str) -> _PlayerTask:
+        """The task the imposter wants to read or change."""
+        if not self._may_edit_secretly(player):
+            raise GameError(ErrorCode.NOT_NOW, "You can't do that.")
+        if target == player or target not in self._active():
+            raise GameError(ErrorCode.BAD_INPUT, "Choose another player who's still in the match.")
+        return self._tasks[target]
+
+    def _view_target(self, player: str, target: str) -> None:
+        task = self._victim(player, target)
+        self._send(
+            player, TargetCode(player_id=target, task=task.content.name, code=task.code.text)
+        )
+
+    def _edit_secretly(self, player: str, edit: SecretEdit) -> None:
+        task = self._victim(player, edit.target)
+        longest = self._config.match.secret_edit_max_length
+        if len(edit.new_text) > longest or "\n" in edit.new_text or "\r" in edit.new_text:
+            raise GameError(ErrorCode.BAD_INPUT, f"Write one line of up to {longest} characters.")
+        if edit.new_text == edit.old_text:
+            raise GameError(ErrorCode.BAD_INPUT, "That wouldn't change anything.")
+        update = task.code.replace_line(edit.line, edit.old_text, edit.new_text)
+        self._secret_edit = SecretEditMade(
+            player_id=edit.target,
+            task=task.content.name,
+            line=edit.line,
+            old_text=edit.old_text,
+            new_text=edit.new_text,
+        )
+        self._send(edit.target, TaskEdited(task=task.content.name, update=update))
+        self._send(player, SecretEditTools(until=None))
+
     # Running code
 
     def _test(self, task: _PlayerTask, tests: Sequence[Test]) -> Future[Run]:
@@ -510,7 +713,7 @@ class Match:
         return self._phase in ROUNDS and (task.is_open or task is self._tasks[player])
 
     def _editable_task(self, player: str, name: str) -> _PlayerTask:
-        if self._phase not in (*ROUNDS, "repair") or self._time_is_up():
+        if self._phase not in CODING or self._time_is_up():
             raise GameError(ErrorCode.NOT_NOW, "Code can't be changed or tested right now.")
         if self._players[player].out:
             raise GameError(ErrorCode.NOT_NOW, "You're out, so you can only watch.")
@@ -566,7 +769,15 @@ class Match:
                 )
                 for owner, task in self._tasks.items()
             ],
+            secret_edit=self._secret_edit,
+            ending=result.ending,
         )
+
+
+def _listed(names: Sequence[str]) -> str:
+    """Such as "Ann, Bob and Cleo"."""
+    *most, last = names
+    return f"{', '.join(most)} and {last}" if most else last
 
 
 def _most_voted(votes: Iterable[str | None]) -> str | None:

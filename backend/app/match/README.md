@@ -17,6 +17,6 @@ It also sends messages through the `send` function it's given. Nothing in it wai
 
 ## What it hides
 
-Phases, votes, twists, shared code, disconnects and scoring. It is the only module that decides who can see what.
+Phases, votes, twists, shared code, the secret edit, disconnects and scoring. It is the only module that decides who can see what.
 
-Built in tickets 04 and 05. Ticket 07 adds the sabotage, imwong and the PM.
+Built in tickets 04, 05 and 07.

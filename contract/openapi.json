@@ -471,7 +471,8 @@
           "BAD_INPUT",
           "WRONG_SITE",
           "NOT_NOW",
-          "CODE_TOO_LONG"
+          "CODE_TOO_LONG",
+          "LINE_CHANGED"
         ],
         "title": "ErrorCode"
       },
@@ -850,6 +851,92 @@
         "title": "GameOver",
         "type": "object"
       },
+      "ImwongAnswer": {
+        "properties": {
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task",
+          "message",
+          "code"
+        ],
+        "title": "ImwongAnswer",
+        "type": "object"
+      },
+      "ImwongAnswered": {
+        "properties": {
+          "type": {
+            "const": "imwong_answer",
+            "default": "imwong_answer",
+            "title": "Type",
+            "type": "string"
+          },
+          "answer": {
+            "$ref": "#/components/schemas/ImwongAnswer"
+          }
+        },
+        "required": [
+          "type",
+          "answer"
+        ],
+        "title": "ImwongAnswered",
+        "type": "object"
+      },
+      "ImwongUnlocked": {
+        "properties": {
+          "type": {
+            "const": "imwong_unlocked",
+            "default": "imwong_unlocked",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "ImwongUnlocked",
+        "type": "object"
+      },
+      "ImwongView": {
+        "properties": {
+          "unlocked": {
+            "title": "Unlocked",
+            "type": "boolean"
+          },
+          "can_ask": {
+            "title": "Can Ask",
+            "type": "boolean"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImwongAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "unlocked",
+          "can_ask",
+          "answer"
+        ],
+        "title": "ImwongView",
+        "type": "object"
+      },
       "MatchView": {
         "description": "Everything one player may know about the match right now.",
         "properties": {
@@ -944,6 +1031,41 @@
                 "type": "null"
               }
             ]
+          },
+          "pm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PmSaid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "imwong": {
+            "$ref": "#/components/schemas/ImwongView"
+          },
+          "next_twist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Twist"
+          },
+          "secret_edit_until": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret Edit Until"
           }
         },
         "required": [
@@ -955,7 +1077,11 @@
           "opened_tasks",
           "standup",
           "my_vote",
-          "result"
+          "result",
+          "pm",
+          "imwong",
+          "next_twist",
+          "secret_edit_until"
         ],
         "title": "MatchView",
         "type": "object"
@@ -1058,6 +1184,57 @@
         "title": "PlayerStatusChanged",
         "type": "object"
       },
+      "PmMessage": {
+        "description": "The PM says something to you. A callout is a passing joke, so it doesn't replace `said`.",
+        "properties": {
+          "type": {
+            "const": "pm_message",
+            "default": "pm_message",
+            "title": "Type",
+            "type": "string"
+          },
+          "said": {
+            "$ref": "#/components/schemas/PmSaid"
+          },
+          "callout": {
+            "title": "Callout",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "type",
+          "said",
+          "callout"
+        ],
+        "title": "PmMessage",
+        "type": "object"
+      },
+      "PmSaid": {
+        "description": "What the PM says. `text` can have more than one line.",
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule"
+          }
+        },
+        "required": [
+          "text",
+          "rule"
+        ],
+        "title": "PmSaid",
+        "type": "object"
+      },
       "Range": {
         "properties": {
           "low": {
@@ -1124,6 +1301,20 @@
             },
             "title": "Tasks",
             "type": "array"
+          },
+          "secret_edit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SecretEditMade"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ending": {
+            "title": "Ending",
+            "type": "string"
           }
         },
         "required": [
@@ -1132,7 +1323,9 @@
           "imposter",
           "orders",
           "orders_to_win",
-          "tasks"
+          "tasks",
+          "secret_edit",
+          "ending"
         ],
         "title": "ResultView",
         "type": "object"
@@ -1155,6 +1348,68 @@
           "room"
         ],
         "title": "RoomUpdated",
+        "type": "object"
+      },
+      "SecretEditMade": {
+        "description": "What the imposter secretly changed, shown once the match is over.",
+        "properties": {
+          "player_id": {
+            "title": "Player Id",
+            "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "old_text": {
+            "title": "Old Text",
+            "type": "string"
+          },
+          "new_text": {
+            "title": "New Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "player_id",
+          "task",
+          "line",
+          "old_text",
+          "new_text"
+        ],
+        "title": "SecretEditMade",
+        "type": "object"
+      },
+      "SecretEditTools": {
+        "description": "Imposter only: until when you can use the secret edit. Null once you've used it.",
+        "properties": {
+          "type": {
+            "const": "secret_edit_tools",
+            "default": "secret_edit_tools",
+            "title": "Type",
+            "type": "string"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "type",
+          "until"
+        ],
+        "title": "SecretEditTools",
         "type": "object"
       },
       "StandupData": {
@@ -1242,8 +1497,39 @@
         "title": "StateSync",
         "type": "object"
       },
+      "TargetCode": {
+        "description": "Imposter only: the code you asked to see, as plain text.",
+        "properties": {
+          "type": {
+            "const": "target_code",
+            "default": "target_code",
+            "title": "Type",
+            "type": "string"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "player_id",
+          "task",
+          "code"
+        ],
+        "title": "TargetCode",
+        "type": "object"
+      },
       "TaskEdited": {
-        "description": "Someone else's edit to an opened task, as a Yjs update in base64.",
+        "description": "An edit to a task you can see that you didn't make, as a Yjs update in base64.",
         "properties": {
           "type": {
             "const": "task_edit",
@@ -1487,6 +1773,32 @@
         "title": "TimerRanges",
         "type": "object"
       },
+      "TwistPeek": {
+        "description": "Imposter only: the next rule for your own task, one round early.",
+        "properties": {
+          "type": {
+            "const": "twist_peek",
+            "default": "twist_peek",
+            "title": "Type",
+            "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "task",
+          "rule"
+        ],
+        "title": "TwistPeek",
+        "type": "object"
+      },
       "VisibleTest": {
         "description": "A test as text, such as `order_cost(11, 2)` and `20`.",
         "properties": {
@@ -1578,6 +1890,26 @@
         "title": "YourTask",
         "type": "object"
       },
+      "AskImwong": {
+        "description": "Ask imwong about a task you may edit. You get one answer in each round and in repair.",
+        "properties": {
+          "type": {
+            "const": "ask_imwong",
+            "title": "Type",
+            "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "task"
+        ],
+        "title": "AskImwong",
+        "type": "object"
+      },
       "Cursor": {
         "description": "Where your cursor is in an opened task, counted in characters as JavaScript does.\n\nThe selection runs from `anchor` to `head`. They're the same if nothing is selected.",
         "properties": {
@@ -1630,6 +1962,41 @@
         "title": "RunTests",
         "type": "object"
       },
+      "SecretEdit": {
+        "description": "The imposter replaces one line of a player's private code. Works once.\n\nLines are counted from 1 and split at \"\\n\". Refused if the line isn't `old_text` any more.",
+        "properties": {
+          "type": {
+            "const": "secret_edit",
+            "title": "Type",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "old_text": {
+            "title": "Old Text",
+            "type": "string"
+          },
+          "new_text": {
+            "title": "New Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "target",
+          "line",
+          "old_text",
+          "new_text"
+        ],
+        "title": "SecretEdit",
+        "type": "object"
+      },
       "TaskEdit": {
         "description": "An edit to code you may change, as a Yjs update in base64.",
         "properties": {
@@ -1654,6 +2021,26 @@
           "update"
         ],
         "title": "TaskEdit",
+        "type": "object"
+      },
+      "ViewTarget": {
+        "description": "The imposter reads a player's private code, before using the secret edit on it.",
+        "properties": {
+          "type": {
+            "const": "view_target",
+            "title": "Type",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "target"
+        ],
+        "title": "ViewTarget",
         "type": "object"
       },
       "Vote": {
@@ -1722,6 +2109,24 @@
             "$ref": "#/components/schemas/TestResult"
           },
           {
+            "$ref": "#/components/schemas/PmMessage"
+          },
+          {
+            "$ref": "#/components/schemas/ImwongUnlocked"
+          },
+          {
+            "$ref": "#/components/schemas/ImwongAnswered"
+          },
+          {
+            "$ref": "#/components/schemas/TwistPeek"
+          },
+          {
+            "$ref": "#/components/schemas/SecretEditTools"
+          },
+          {
+            "$ref": "#/components/schemas/TargetCode"
+          },
+          {
             "$ref": "#/components/schemas/StandupData"
           },
           {
@@ -1736,9 +2141,12 @@
       "PlayerMessage": {
         "discriminator": {
           "mapping": {
+            "ask_imwong": "#/components/schemas/AskImwong",
             "cursor": "#/components/schemas/Cursor",
             "run_tests": "#/components/schemas/RunTests",
+            "secret_edit": "#/components/schemas/SecretEdit",
             "task_edit": "#/components/schemas/TaskEdit",
+            "view_target": "#/components/schemas/ViewTarget",
             "vote": "#/components/schemas/Vote"
           },
           "propertyName": "type"
@@ -1755,6 +2163,15 @@
           },
           {
             "$ref": "#/components/schemas/Vote"
+          },
+          {
+            "$ref": "#/components/schemas/AskImwong"
+          },
+          {
+            "$ref": "#/components/schemas/ViewTarget"
+          },
+          {
+            "$ref": "#/components/schemas/SecretEdit"
           }
         ],
         "description": "Everything a player can send over the WebSocket."

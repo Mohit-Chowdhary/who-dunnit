@@ -68,18 +68,21 @@ READ_QUANTITY = Task(
     finish=_total,
     twists=(
         TwistRule(
+            "new_dozen",
             "A dozen now means {x}. This changes every text with the word dozen in it.",
             (9, 10, 11, 13, 14, 15),
             _dozen_means,
             lambda x, text: text in {"12", str(x), "ten"},
         ),
         TwistRule(
+            "words_extra",
             'Number words, "one" to "ten", give one extra pizza. Digits and dozens don\'t.',
             (None,),
             _words_give_extra,
             lambda _, text: "dozen" in text or text in {"1", "10"},
         ),
         TwistRule(
+            "big_digits_extra",
             "When the text is only digits and the number is {x} or more, give one extra pizza. "
             "Words and dozens don't count.",
             tuple(range(6, 15)),
@@ -134,18 +137,21 @@ ORDER_COST = Task(
     finish=_total,
     twists=(
         TwistRule(
+            "half_price",
             "Item IDs ending in {x} are half price.",
             (2, 4, 5, 7),
             _half_price,
             lambda x, item_id, _: item_id % 10 != x and item_id % 2 == x % 2,
         ),
         TwistRule(
+            "double_price",
             "Orders of exactly {x} pizzas cost double.",
             tuple(range(3, 10)),
             _double,
             lambda x, _, qty: qty != x and (abs(qty - x) == 1 or qty % x == 0),
         ),
         TwistRule(
+            "one_free",
             "When the quantity is a multiple of {x}, one pizza is free. "
             "Take its menu price off the total once.",
             (3, 4, 5, 6),
@@ -153,12 +159,14 @@ ORDER_COST = Task(
             lambda x, _, qty: qty > x and qty % x != 0,
         ),
         TwistRule(
+            "even_ids_extra",
             "When the item ID is even, add ${x} to the order once, not for each pizza.",
             (2, 4, 6),
             _even_ids_cost_extra,
             lambda _, item_id, qty: item_id % 2 == 1 and qty % 2 == 0,
         ),
         TwistRule(
+            "third_off",
             "When the menu total (price times quantity, before any other rule) is divisible "
             "by {x}, take a third off.",
             (30, 60, 75, 90),
@@ -215,24 +223,28 @@ CHECK_TOPPINGS = Task(
     finish=_fits,
     twists=(
         TwistRule(
+            "out_of_stock",
             "We're out of {x}. Leave it off every pizza.",
             tuple(t for t in TOPPINGS if t not in {"ham", "corn", "basil"}),
             _out_of_stock,
             lambda x, toppings, _: any(t != x and t[0] == x[0] for t in toppings),
         ),
         TwistRule(
+            "long_names",
             "Topping names with {x} or more letters don't fit on the label. Leave them off.",
             (7, 8, 9),
             _long_names,
             lambda x, toppings, _: any(len(t) == x - 1 for t in toppings),
         ),
         TwistRule(
+            "too_many_allergies",
             "With {x} or more allergies, return an empty list, whatever the allergies are.",
             (2, 3),
             _too_many_allergies,
             lambda x, _, allergies: len(allergies) == x - 1,
         ),
         TwistRule(
+            "only_first",
             "Only the first {x} toppings fit. Count them after leaving off everything else "
             "that has to go.",
             (2, 3),
@@ -279,24 +291,28 @@ BAKE_TIME = Task(
     finish=_total,
     twists=(
         TwistRule(
+            "multiples_bake_longer",
             "When the number of pizzas is a multiple of {x}, baking takes 5 minutes longer.",
             (3, 4, 5, 6),
             _multiples_bake_longer,
             lambda x, qty, _: qty > x and qty % x != 0,
         ),
         TwistRule(
+            "second_oven",
             "More than {x} pizzas need a second oven. Add 4 minutes.",
             tuple(range(6, 13)),
             _second_oven,
             lambda x, qty, _: qty in {x, x - 1},
         ),
         TwistRule(
+            "burns",
             "Any {x} on the pizza burns. Add 6 minutes.",
             ("cheese", "garlic", "pineapple"),
             _burns,
             lambda _, __, toppings: len(toppings) >= 2,
         ),
         TwistRule(
+            "many_toppings",
             "{x} or more toppings take longer. Add 8 minutes.",
             (3, 4),
             _many_toppings,
@@ -341,24 +357,28 @@ DELIVER = Task(
     finish=_total,
     twists=(
         TwistRule(
+            "shortcut",
             "Distances ending in {x} have a shortcut. Don't add the 3 minutes for each km.",
             (1, 3, 5, 6, 7, 8, 9),
             _shortcut,
             lambda x, km, _: km % 10 != x and km % 2 == x % 2,
         ),
         TwistRule(
+            "out_of_fuel",
             "Going more than {x} km runs out of fuel. Add 10 minutes.",
             (8, 10, 12),
             _out_of_fuel,
             lambda x, km, _: km in {x, x - 1},
         ),
         TwistRule(
+            "nap",
             "When baking takes more than {x} minutes, the driver naps. Add 7 minutes.",
             (35, 40, 45),
             _nap,
             lambda x, km, baking: baking <= x < baking + 3 * km,
         ),
         TwistRule(
+            "red_lights",
             "When the distance is a multiple of {x} km, there are red lights. Add 5 minutes.",
             (3, 5, 6, 7),
             _red_lights,
@@ -419,30 +439,35 @@ FINAL_BILL = Task(
     finish=_finish_bill,
     twists=(
         TwistRule(
+            "double_coupon",
             "Coupon codes starting with {x} count double.",
             ("P", "B"),
             _double_coupon,
             lambda x, _, code, __: code in COUPONS and not code.startswith(x),
         ),
         TwistRule(
+            "expired",
             "The code {x} has expired. It does nothing now.",
             ("PIZZA10", "BIG20"),
             _expired,
             lambda x, _, code, __: code in COUPONS and code != x,
         ),
         TwistRule(
+            "big_spender",
             "When the cost is ${x} or more, take another $7 off.",
             (80, 100),
             _big_spender,
             lambda x, cost, _, __: x - 20 <= cost < x,
         ),
         TwistRule(
+            "later_apology",
             "The $1 a minute apology now only counts minutes over {x}, instead of 30.",
             (35, 40, 45),
             _later_apology,
             lambda _, __, ___, minutes: 25 <= minutes <= 30,
         ),
         TwistRule(
+            "lowest_bill",
             "The bill can't go below $5 any more, instead of 0.",
             (None,),
             _lowest_bill,

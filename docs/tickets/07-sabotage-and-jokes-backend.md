@@ -23,15 +23,15 @@ The match becomes fun. The imposter sees their next twist early and gets one sec
 
 ## Acceptance criteria
 
-- [ ] Only the imposter receives their next twist and the secret edit tools
-- [ ] The secret edit works once, only in the first half of round 3, keeps the victim's typing, and is refused if the line has changed
-- [ ] In 1,000 Geronimos answers, all pass both visible tests, about 15% are fully correct, and none contain hidden inputs or future twists
-- [ ] imwong unlocks halfway through round 2, and each player gets one answer per allowed phase
-- [ ] No PM line repeats in a match, and how often they appear matches doc 09
-- [ ] IPO callouts only appear in blaute rounds 1 and 3
-- [ ] PM messages never hint at the imposter
-- [ ] "Deadline moved closer" cuts the next timer to 75%, and halfway points move too
-- [ ] The secrets test from ticket 05 still passes with the new messages
+- [x] Only the imposter receives their next twist and the secret edit tools
+- [x] The secret edit works once, only in the first half of round 3, keeps the victim's typing, and is refused if the line has changed
+- [x] In 1,000 Geronimos answers, all pass both visible tests, about 15% are fully correct, and none contain hidden inputs or future twists
+- [x] imwong unlocks halfway through round 2, and each player gets one answer per allowed phase
+- [x] No PM line repeats in a match, and how often they appear matches doc 09
+- [x] IPO callouts only appear in blaute rounds 1 and 3
+- [x] PM messages never hint at the imposter
+- [x] "Deadline moved closer" cuts the next timer to 75%, and halfway points move too
+- [x] The secrets test from ticket 05 still passes with the new messages
 
 ## Not in this ticket
 

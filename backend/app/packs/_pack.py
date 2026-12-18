@@ -18,6 +18,7 @@ class UnusableInputsError(Exception):
 class TwistRule:
     """One possible change to a task. X is chosen when the match starts."""
 
+    name: str  # For imwong's templates. Never sent to players
     rule: str  # Shown to players. {x} is replaced by the chosen value
     values: tuple[Any, ...]
     change: Callable[..., None]  # Gets the working, X and the original inputs
@@ -28,6 +29,10 @@ class TwistRule:
 class Twist:
     kind: TwistRule
     x: Any
+
+    @property
+    def name(self) -> str:
+        return self.kind.name
 
     @property
     def rule(self) -> str:

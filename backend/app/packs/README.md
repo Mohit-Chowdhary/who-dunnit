@@ -6,7 +6,7 @@ The companies and their coding tasks.
 
 - `create_match(company, players, seed, rules)`: everything for one match. It can take a few seconds, so don't call it from the event loop
 - `MatchContent`: the tasks, who plays which, the 20 system orders, and what each task is given for an order
-- `TaskContent`: starter code, requirements and visible tests for a round, all 10 tests, and the correct solution
+- `TaskContent`: starter code, requirements and visible tests for a round, all 10 tests, its twists, and the correct solution
 - `is_correct(returned, answer)`: compares answers fairly, so `40.0` counts as `40`
 
 ## What it hides

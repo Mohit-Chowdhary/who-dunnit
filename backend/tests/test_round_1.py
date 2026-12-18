@@ -425,13 +425,15 @@ def test_players_never_receive_what_they_shouldnt(
             assert rule in everything  # From the standup, but not before it
             assert all(rule not in text for text in before_standup(player))
         for task in content.tasks:
-            for rule in task.requirements(3)[1:]:
-                assert json.dumps(rule) not in everything
+            for number, rule in enumerate(task.requirements(3)[1:], 1):
+                peek = roles[-1] == "imposter" and task.name == player.task and number == 1
+                assert (json.dumps(rule) in everything) == peek
             visible = task.visible_tests(1) if task.name == player.task else []
             calls = {f"{task.name}({', '.join(map(repr, t.inputs))})": t for t in task.tests}
             for call, test in calls.items():
                 assert (json.dumps(call) in everything) == (test in visible)
-        assert '"twist' not in everything
+        assert ('"twist_peek"' in everything) == (roles[-1] == "imposter")
+        assert '"twist' not in everything.replace('"twist_peek"', "")
         assert "orders" not in everything
     assert sorted(roles) == ["civilian"] * 5 + ["imposter"]
 

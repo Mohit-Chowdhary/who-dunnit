@@ -1,6 +1,6 @@
 # 04 - Game state
 
-There is no database. The server keeps live rooms in memory, and the browser keeps three small things.
+There is no database. The server keeps live rooms in memory, and the browser keeps a few small things.
 
 ## In the browser
 
@@ -8,7 +8,8 @@ There is no database. The server keeps live rooms in memory, and the browser kee
 |---|---|
 | Cookie | Random session token |
 | localStorage | Last nickname used |
-| IndexedDB | Backup copy of the code you can edit, with its room and round. See "Autosave" in `03-api-and-events.md` |
+| localStorage | Whether you're in the middle of a match, so that coming back too late can say why you're not in it any more |
+| localStorage | Backup copy of the code you can edit, with its room and round. See "Autosave" in `03-api-and-events.md`. Not IndexedDB, which saves too late to keep the last letters typed before a refresh |
 
 ## In server memory
 
@@ -31,8 +32,9 @@ There is no database. The server keeps live rooms in memory, and the browser kee
 | `status` | Connected, reconnecting, removed or voted out |
 | `disconnected_at` | For the 2-minute limit |
 | `role` | Civilian or imposter |
-| `secret_edit_used` | Imposter only |
 | `imwong_used` | Phases in which they've used it |
+| `imwong` | imwong's latest answer to them |
+| `pm` | The last thing the PM told them |
 
 ### Match
 | Field | Notes |
@@ -42,6 +44,7 @@ There is no database. The server keeps live rooms in memory, and the browser kee
 | `company` | Geronimos, mvideo or blaute |
 | `deadline_cut` | True if the next timer is cut to 75% |
 | `pm_lines_used` | So the PM doesn't repeat a joke |
+| `secret_edit` | Who was sabotaged, and the line before and after. Empty until it's used |
 | `votes` | Player, standup, target |
 | `system_orders` | The 20 generated orders and answers |
 | `result` | Winner, reason and score |
@@ -77,6 +80,8 @@ The server must never send anything marked "No".
 | 2 visible tests | Yes | Only if open | Same as others |
 | Hidden tests and answers | No | No | No |
 | Code being typed | Yes | Only if open | Also the chosen victim's code, while using the secret edit |
+| The secret edit | The change itself, but no alert | No, until results | Own only |
+| imwong's answers | Only whoever asked | Only whoever asked | Same as others |
 | Scores | At standups | At standups | Same as others |
 | Standup code copies | From standup 2 | From standup 2 | Same as others |
 | Individual votes | Own only | No, only the result | Same as others |

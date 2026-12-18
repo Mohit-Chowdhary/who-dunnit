@@ -186,7 +186,7 @@ class Rooms:
             self._clock,
             self._sandbox,
             room.settings,
-            list(player_of),
+            {p.player_id: p.nickname for p in room.players},
             self._rng.getrandbits(64),
             send,
         )

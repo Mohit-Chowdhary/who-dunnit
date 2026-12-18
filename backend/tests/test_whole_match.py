@@ -33,6 +33,8 @@ class Game:
         self.roles = [player.wait_for("your_role")["role"] for player in self.group]
         self.gone: list[ScriptedPlayer] = []
         self.votes: dict[str, str] = {}  # Each player's own vote, which only they may see
+        self.answers: dict[str, list[Message]] = {id: [] for id in self.ids}  # From imwong
+        self.victim: ScriptedPlayer | None = None  # Whose code the imposter looks at in round 3
         self.phase = "briefing"
         wait_until(lambda: bool(created), patience=30)
         self.content: MatchContent = created[-1]
@@ -348,6 +350,12 @@ def test_secrets_in_a_whole_match(
         game.go_to(coding)
         type_markers(game, game.group)
         look_around(game)
+        if coding == "round_2":
+            game.clock.advance(120)
+            for player in game.group:
+                player.wait_for("imwong_unlocked")
+                ask_imwong(game, player)
+            look_around(game)
         game.go_to(standup)
         if standup == "standup_2":
             for number, player in enumerate(game.group):  # Everyone's vote is different
@@ -356,6 +364,25 @@ def test_secrets_in_a_whole_match(
         look_around(game)
     game.vote_out(out, "round_3")
     type_markers(game, [player for player in game.group if player is not out])
+    look_around(game)
+
+    victim = game.civilians[2]
+    edit = {"line": 1, "old_text": victim.code, "new_text": "# sabotage"}
+    for player in game.group:
+        if player is not game.imposter or player is out:
+            player.send(type="view_target", target=game.id(victim))
+            assert player.wait_for("error")["message"] == "You can't do that."
+            player.send(type="secret_edit", target=game.id(victim), **edit)
+            assert player.wait_for("error")["message"] == "You can't do that."
+    if out is not game.imposter:
+        game.victim = victim
+        game.imposter.send(type="view_target", target=game.id(victim))
+        assert game.imposter.wait_for("target_code")["code"] == victim.code
+        game.imposter.send(type="secret_edit", target=game.id(victim), **edit)
+        assert game.imposter.wait_for("secret_edit_tools")["until"] is None
+        victim.wait_for("task_edit")
+        assert victim.code == "# sabotage"
+        ask_imwong(game, game.imposter)
     look_around(game)
 
     game.lose(gone, 120)
@@ -404,6 +431,11 @@ def test_secrets_in_an_early_final_vote(
     game.go_to("results")
     look_around(game)
     assert "early_final_vote" in check_secrets(game)
+
+
+def ask_imwong(game: Game, player: ScriptedPlayer) -> None:
+    player.send(type="ask_imwong", task=player.task)
+    game.answers[game.id(player)].append(player.wait_for("imwong_answer")["answer"])
 
 
 def type_markers(game: Game, players: list[ScriptedPlayer]) -> None:
@@ -495,13 +527,30 @@ def check_message(
     # Scores, and nothing about what comes next
     assert standup or '"passed":' not in text or message["type"] == "test_result", where
     for hidden in ('"twist', '"kind"', '"fields"', '"played"'):
-        assert hidden not in text, where
+        assert hidden not in text.replace('"type":"twist_peek"', ""), where
+
+    # The imposter's tools
+    if viewer is not game.imposter:
+        assert message["type"] not in ("twist_peek", "secret_edit_tools", "target_code"), where
+        view = message.get("match") or {"next_twist": None, "secret_edit_until": None}
+        assert (view["next_twist"], view["secret_edit_until"]) == (None, None), where
+    if not results:
+        assert '"secret_edit":' not in text and "old_text" not in text, where
+    if game.victim and message["type"] == "target_code":
+        assert (phase, message["player_id"]) == ("round_3", game.id(game.victim)), where
+
+    # imwong's answers are only for whoever asked
+    view = message.get("match") or {}
+    if given := message.get("answer") or (view.get("imwong") or {}).get("answer"):
+        assert given in game.answers[game.id(viewer)], where
 
     for player in game.group:
         task = game.content.task(game.content.played[game.group.index(player)])
         can_see = player is viewer or game.id(player) in opened
         for number, rule in enumerate(task.requirements(3)[:3], 1):
             allowed = results or (number <= ROUND_OF[phase] and (can_see or standup))
+            if player is viewer is game.imposter:  # Their own next twist, one round early
+                allowed |= number == ROUND_OF[phase] + 1 and phase != "early_final_vote"
             assert allowed or json.dumps(rule) not in text, where
 
         # Tests. Hidden ones stay hidden even at the results
@@ -511,6 +560,8 @@ def check_message(
             assert test in visible or call not in text, where
 
         code_shown = can_see or phase in ("standup_2", "final_standup")
+        code_shown |= message["type"] == "target_code" and player is game.victim
+        code_shown |= results and player is game.victim  # The line that was replaced
         assert code_shown or f"private code of {player.nickname}" not in everything, where
 
     for task in game.content.tasks:

@@ -66,6 +66,7 @@ All errors look like this:
 | `WRONG_SITE` | 403 | The request came from another website |
 | `NOT_NOW` | WebSocket only | Not allowed in this phase, or not your task |
 | `CODE_TOO_LONG` | WebSocket only | The edit would make the code too long. It wasn't saved |
+| `LINE_CHANGED` | WebSocket only | The secret edit's line isn't `old_text` any more. It can still be used |
 
 ## WebSocket: `/ws`
 
@@ -96,7 +97,7 @@ Messages are JSON with a `type`:
 | `ask_imwong` | `task` | After imwong unlocks |
 | `vote` | `target`, or `null` to skip | Standup 2, final standup, early final vote |
 | `view_target` | `target` | Imposter only, while the secret edit is available |
-| `secret_edit` | `target`, `line`, `old_text`, `new_text` | Same as `view_target`. Rejected if that line no longer matches `old_text` |
+| `secret_edit` | `target`, `line`, `old_text`, `new_text` | Same as `view_target`. Lines count from 1. Rejected if that line no longer matches `old_text` |
 
 ### Server sends to everyone in the room
 
@@ -110,9 +111,9 @@ Messages are JSON with a `type`:
 | `task_opened` | Task, code, visible tests. Sent again when each round and repair starts, because the requirements and tests change |
 | `task_edit` | Edits to an opened task |
 | `cursor` | Whose, which task, and where. Each player has one cursor, so a new position replaces the old one, even in another task |
-| `pm_message` | The PM's text |
+| `pm_message` | The PM's text, which can have more than one line. When a twist arrives, also the new rule for your own task. `callout` marks the passing IPO jokes |
 | `imwong_unlocked` | Nothing |
-| `game_over` | Winner, reason, imposter, which of the 20 orders passed, every task's twists, PM ending |
+| `game_over` | Winner, reason, imposter, which of the 20 orders passed, every task's twists, the secret edit, PM ending |
 
 ### Server sends to one player
 
@@ -122,7 +123,8 @@ Messages are JSON with a `type`:
 | `your_role` | Civilian or imposter |
 | `your_task` | Requirements so far, starter code, 2 visible tests. Sent when each round and repair starts, unless your task has been opened |
 | `twist_peek` | The imposter's own next twist |
-| `target_code` | The chosen victim's current code, for the imposter |
+| `secret_edit_tools` | Until when the imposter can use the secret edit. Sent when round 3 starts, and again with `null` once it's used |
+| `target_code` | The chosen victim's current code, for the imposter. Ask again to see newer code |
 | `code_saved` | `task`, and which edits the server now has. Sent after every accepted edit |
 | `test_result` | Visible test results and any printed output or error |
 | `imwong_answer` | Message and code |

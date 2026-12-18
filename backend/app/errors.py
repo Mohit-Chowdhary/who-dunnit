@@ -17,6 +17,7 @@ class ErrorCode(StrEnum):
     WRONG_SITE = "WRONG_SITE"
     NOT_NOW = "NOT_NOW"
     CODE_TOO_LONG = "CODE_TOO_LONG"
+    LINE_CHANGED = "LINE_CHANGED"
 
 
 class GameError(Exception):
